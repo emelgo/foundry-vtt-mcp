@@ -218,9 +218,12 @@ export class ImageTools {
     };
     if (generation >= 14 && LevelClass) {
       const levelId: string = SceneClass?.metadata?.defaultLevelId ?? 'defaultLevel0000';
+      // Same as Scene#_preCreate in the UI: the default name with the (still empty) scene as
+      // parent, e.g. "Level" / "Nivel". An unsaved in-memory Scene stands in for it.
       let levelName = 'Level';
       try {
-        levelName = LevelClass.defaultName?.({}) ?? levelName;
+        const parent = new SceneClass({ name: options.name });
+        levelName = LevelClass.defaultName?.({ parent }) ?? levelName;
       } catch {
         levelName = 'Level';
       }

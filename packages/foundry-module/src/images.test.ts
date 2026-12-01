@@ -56,7 +56,10 @@ function stubFoundry(
     DOCUMENT_OWNERSHIP_LEVELS: { OBSERVER: 2 },
     FOG_EXPLORATION_MODES: { INDIVIDUAL: 1 },
   });
-  const SceneClass = {
+  const SceneClass: any = function (this: any, data: any) {
+    Object.assign(this, data, { levels: [] });
+  };
+  Object.assign(SceneClass, {
     metadata: { defaultLevelId: 'defaultLevel0000' },
     create: vi.fn(async (data: any) => {
       created.push(data);
@@ -71,12 +74,15 @@ function stubFoundry(
         activate: vi.fn(),
       };
     }),
-  };
+  });
   vi.stubGlobal('foundry', {
     utils: { getRoute: (p: string) => `/${p}` },
     documents: {
       Scene: SceneClass,
-      Level: generation >= 14 ? { defaultName: () => 'Nivel 1' } : undefined,
+      Level:
+        generation >= 14
+          ? { defaultName: ({ parent }: any) => (parent?.levels ? 'Nivel' : 'sin padre') }
+          : undefined,
       Folder: {
         create: vi.fn(async (data: any) => {
           const f = { id: `f${folders.length}`, ...data };
@@ -161,7 +167,7 @@ describe('createSceneFromImage', () => {
     expect(data.levels).toEqual([
       {
         _id: 'defaultLevel0000',
-        name: 'Nivel 1',
+        name: 'Nivel',
         background: { src: 'worlds/mundo/ai-generated-maps/cripta.png', color: '#999999' },
       },
     ]);
@@ -185,7 +191,7 @@ describe('createSceneFromImage', () => {
     expect(result).toMatchObject({
       id: 'new',
       image: 'worlds/mundo/ai-generated-maps/cripta.png',
-      level: { id: 'defaultLevel0000', name: 'Nivel 1' },
+      level: { id: 'defaultLevel0000', name: 'Nivel' },
       folder: 'AI Generated Maps',
     });
   });
