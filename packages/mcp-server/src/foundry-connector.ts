@@ -1,5 +1,6 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'http';
+import { WEBRTC_BIND_HOST, WEBRTC_PORT, WEBSOCKET_BIND_HOST } from './ports.js';
 import { Logger } from './logger.js';
 import { Config } from './config.js';
 import { WebRTCPeer } from './webrtc-peer.js';
@@ -51,8 +52,7 @@ export class FoundryConnector {
       res.end();
     });
 
-    // Create SEPARATE HTTP server for WebRTC signaling (port 31416)
-    const WEBRTC_PORT = 31416;
+    // Create SEPARATE HTTP server for WebRTC signaling (FOUNDRY_WEBRTC_PORT, default 31416)
     this.webrtcSignalingServer = createServer(async (req, res) => {
       // Set CORS headers for all requests
       res.setHeader('Access-Control-Allow-Origin', '*');
@@ -83,9 +83,9 @@ export class FoundryConnector {
 
     // Start WebRTC signaling server
     await new Promise<void>((resolve, reject) => {
-      this.webrtcSignalingServer.listen(WEBRTC_PORT, '0.0.0.0', () => {
-        this.logger.info(`WebRTC signaling server listening on port ${WEBRTC_PORT}`);
-        console.error(`[WebRTC] Server started on 0.0.0.0:${WEBRTC_PORT}`);
+      this.webrtcSignalingServer.listen(WEBRTC_PORT, WEBRTC_BIND_HOST, () => {
+        this.logger.info(`WebRTC signaling server listening on ${WEBRTC_BIND_HOST}:${WEBRTC_PORT}`);
+        console.error(`[WebRTC] Server started on ${WEBRTC_BIND_HOST}:${WEBRTC_PORT}`);
         resolve();
       });
       this.webrtcSignalingServer.on('error', (error: Error) => {
@@ -162,7 +162,7 @@ export class FoundryConnector {
 
     // Start the HTTP server
     await new Promise<void>((resolve, reject) => {
-      this.httpServer.listen(this.config.port, () => {
+      this.httpServer.listen(this.config.port, WEBSOCKET_BIND_HOST, () => {
         this.isStarted = true;
         this.logger.info('Foundry connector listening', { port: this.config.port });
         resolve();
@@ -379,7 +379,7 @@ export class FoundryConnector {
       const timeout = setTimeout(() => {
         this.pendingQueries.delete(queryId);
         reject(new Error(`Query timeout: ${method}`));
-      }, 10000); // 10 second timeout
+      }, this.config.queryTimeout ?? 10000); // FOUNDRY_QUERY_TIMEOUT (default 10 s)
 
       this.pendingQueries.set(queryId, { resolve, reject, timeout });
 
