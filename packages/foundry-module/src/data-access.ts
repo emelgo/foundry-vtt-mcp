@@ -4321,16 +4321,32 @@ export class FoundryDataAccess {
       id: string;
       name: string;
       type: string;
+      folder: string | null;
+      modules: string[];
       pageCount: number;
       pages: Array<{ id: string; name: string; type: string }>;
     }>
   > {
     this.validateFoundryState();
 
+    // Folder path ("Campaign/NPCs") and the modules that flag the entry (e.g. campaign-codex),
+    // so callers can tell their own journals from ones other modules create for themselves.
+    const folderPath = (folder: any): string | null => {
+      if (!folder) return null;
+      const ancestors: any[] = Array.isArray(folder.ancestors) ? folder.ancestors : [];
+      return [...ancestors]
+        .reverse()
+        .map((f: any) => f?.name ?? '')
+        .concat(folder.name ?? '')
+        .join('/');
+    };
+
     return game.journal.map((journal: any) => ({
       id: journal.id || '',
       name: journal.name || '',
       type: 'JournalEntry',
+      folder: folderPath(journal.folder),
+      modules: Object.keys(journal.flags ?? {}).filter(key => key !== 'core'),
       pageCount: journal.pages?.size || 0,
       pages:
         journal.pages?.map((page: any) => ({

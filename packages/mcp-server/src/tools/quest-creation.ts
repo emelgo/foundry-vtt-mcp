@@ -36,6 +36,24 @@ interface QuestJournalResult {
   success: boolean;
 }
 
+/**
+ * Folder filter for list-journals. Matching is a case-insensitive substring of the folder
+ * path ("Campaign/NPCs"); journals with no folder never match `folder` and are never excluded.
+ */
+export function filterJournalsByFolder<T extends { folder?: string | null }>(
+  journals: T[],
+  options: { folder?: string | undefined; excludeFolders?: string[] | undefined }
+): T[] {
+  const wanted = options.folder?.trim().toLowerCase();
+  const excluded = (options.excludeFolders ?? []).map(f => f.trim().toLowerCase()).filter(Boolean);
+  return journals.filter(journal => {
+    const path = (journal.folder ?? '').toLowerCase();
+    if (wanted && !path.includes(wanted)) return false;
+    if (path && excluded.some(f => path.includes(f))) return false;
+    return true;
+  });
+}
+
 export class QuestCreationTools {
   private foundryClient: FoundryClient;
   private logger: Logger;
@@ -219,7 +237,7 @@ export class QuestCreationTools {
       {
         name: 'list-journals',
         description:
-          "List all journal entries, or read a specific journal/page. Without parameters: lists all journals with their pages (id, name, type). With journalId: reads the journal's first text page content and shows all available pages. With journalId + pageId: reads a specific page's full content.",
+          "List all journal entries, or read a specific journal/page. Without parameters: lists all journals with their folder path, the modules that flag them (e.g. campaign-codex) and their pages (id, name, type). Use folder / excludeFolders to skip journals other modules keep for themselves (calendars, logs). With journalId: reads the journal's first text page content and shows all available pages. With journalId + pageId: reads a specific page's full content.",
         inputSchema: {
           type: 'object',
           properties: {
@@ -230,6 +248,17 @@ export class QuestCreationTools {
             includeContent: {
               type: 'boolean',
               description: 'Include journal content preview (default: false)',
+            },
+            folder: {
+              type: 'string',
+              description:
+                'Only list journals whose folder path contains this text (case-insensitive), e.g. "NPCs".',
+            },
+            excludeFolders: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'Leave out journals whose folder path contains any of these texts (case-insensitive), e.g. ["Mini Calendar"].',
             },
             journalId: {
               type: 'string',
@@ -648,6 +677,8 @@ export class QuestCreationTools {
         includeContent: z.boolean().optional().default(false),
         journalId: z.string().optional(),
         pageId: z.string().optional(),
+        folder: z.string().optional(),
+        excludeFolders: z.array(z.string()).optional(),
       });
 
       const request = requestSchema.parse(args);
@@ -706,7 +737,7 @@ export class QuestCreationTools {
         throw new Error('Failed to retrieve journals');
       }
 
-      let filteredJournals = journals;
+      let filteredJournals: any[] = filterJournalsByFolder(journals as any[], request);
 
       // Filter for quest-related journals if requested
       if (request.filterQuests) {
@@ -732,7 +763,7 @@ export class QuestCreationTools {
         mode: 'list',
         journals: filteredJournals,
         total: filteredJournals.length,
-        filtered: request.filterQuests,
+        filtered: request.filterQuests || !!request.folder || !!request.excludeFolders?.length,
       };
     } catch (error) {
       this.errorHandler.handleToolError(error, 'list-journals', 'journal listing');
