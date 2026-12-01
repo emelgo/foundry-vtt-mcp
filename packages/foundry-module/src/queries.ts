@@ -5,12 +5,14 @@ import { guardQueryHandler } from './query-guard.js';
 import { GameLoop } from './game-loop.js';
 import { CombatTools } from './combat.js';
 import { SceneEnvironment } from './scene-environment.js';
+import { CampaignCodexTools } from './campaign-codex.js';
 
 export class QueryHandlers {
   public dataAccess: FoundryDataAccess;
   public gameLoop: GameLoop;
   public combat: CombatTools;
   public sceneEnvironment: SceneEnvironment;
+  public campaignCodex: CampaignCodexTools;
   private comfyuiManager: ComfyUIManager;
 
   constructor() {
@@ -18,6 +20,7 @@ export class QueryHandlers {
     this.gameLoop = new GameLoop();
     this.combat = new CombatTools();
     this.sceneEnvironment = new SceneEnvironment();
+    this.campaignCodex = new CampaignCodexTools();
     this.comfyuiManager = new ComfyUIManager();
   }
 
@@ -205,6 +208,16 @@ export class QueryHandlers {
     CONFIG.queries[`${modulePrefix}.advanceTime`] = gm(d => this.sceneEnvironment.advanceTime(d));
     CONFIG.queries[`${modulePrefix}.drawRollTable`] = gm(d =>
       this.sceneEnvironment.drawRollTable(d)
+    );
+    CONFIG.queries[`${modulePrefix}.codexList`] = gm(d => this.campaignCodex.listSheets(d));
+    CONFIG.queries[`${modulePrefix}.codexGet`] = gm(d => this.campaignCodex.getSheet(d));
+    CONFIG.queries[`${modulePrefix}.codexCreate`] = gm(d => this.campaignCodex.createSheet(d));
+    CONFIG.queries[`${modulePrefix}.codexSetDescription`] = gm(d =>
+      this.campaignCodex.setDescription(d)
+    );
+    CONFIG.queries[`${modulePrefix}.codexLink`] = gm(d => this.campaignCodex.linkSheets(d));
+    CONFIG.queries[`${modulePrefix}.codexShopAddItems`] = gm(d =>
+      this.campaignCodex.addShopItems(d)
     );
 
     // SECURITY: these handlers are reachable by any connected user through Foundry's

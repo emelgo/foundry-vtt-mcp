@@ -31,6 +31,7 @@ import { QuestCreationTools } from './tools/quest-creation.js';
 import { GameLoopTools } from './tools/game-loop.js';
 import { CombatTools } from './tools/combat.js';
 import { SceneEnvironmentTools } from './tools/scene-environment.js';
+import { CampaignCodexTools } from './tools/campaign-codex.js';
 
 import { DiceRollTools } from './tools/dice-roll.js';
 
@@ -1219,6 +1220,7 @@ async function startBackend(): Promise<void> {
   });
   const combatTools = new CombatTools({ foundryClient, logger });
   const sceneEnvironmentTools = new SceneEnvironmentTools({ foundryClient, logger });
+  const campaignCodexTools = new CampaignCodexTools({ foundryClient, logger });
 
   const chatTools = new ChatTools({ foundryClient, logger });
 
@@ -1455,6 +1457,7 @@ async function startBackend(): Promise<void> {
     ...gameLoopTools.getToolDefinitions(),
     ...combatTools.getToolDefinitions(),
     ...sceneEnvironmentTools.getToolDefinitions(),
+    ...campaignCodexTools.getToolDefinitions(),
 
     ...chatTools.getToolDefinitions(),
 
@@ -1700,6 +1703,30 @@ async function startBackend(): Promise<void> {
                 case 'replace-journal-page':
                   result = await questCreationTools.handleReplaceJournalPage(args);
 
+                  break;
+
+                case 'codex-list':
+                  result = await campaignCodexTools.handleCodexList(args);
+                  break;
+
+                case 'codex-get':
+                  result = await campaignCodexTools.handleCodexGet(args);
+                  break;
+
+                case 'codex-create':
+                  result = await campaignCodexTools.handleCodexCreate(args);
+                  break;
+
+                case 'codex-set-description':
+                  result = await campaignCodexTools.handleCodexSetDescription(args);
+                  break;
+
+                case 'codex-link':
+                  result = await campaignCodexTools.handleCodexLink(args);
+                  break;
+
+                case 'codex-shop-add-items':
+                  result = await campaignCodexTools.handleCodexShopAddItems(args);
                   break;
 
                 case 'get-scene-environment':
