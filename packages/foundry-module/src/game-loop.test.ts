@@ -355,42 +355,93 @@ describe('GameLoop macros', () => {
 
   function setup(allowWrite = true) {
     const execute = vi.fn(async (scope: any) => ({ dano: scope.dano * 2 }));
+    const playerExecute = vi.fn(async () => 'should never run');
+    const gm = { id: 'gm', name: 'Claude', isGM: true };
     const macro = {
       id: 'mac1',
       name: 'Doble daño',
       type: 'script',
       folder: { name: 'Combate' },
+      author: gm,
       execute,
     };
-    const macros = Object.assign(
-      [macro, { id: 'mac2', name: 'Saludo', type: 'chat', folder: null }],
-      {
-        get: (id: string) => (id === 'mac1' ? macro : undefined),
-      }
-    );
+    // A macro made by a player (author stored as an id) and one whose author was deleted.
+    const playerMacro = {
+      id: 'mac2',
+      name: 'Saludo',
+      type: 'script',
+      folder: null,
+      author: 'u-ana',
+      execute: playerExecute,
+    };
+    const orphan = {
+      id: 'mac3',
+      name: 'Huérfana',
+      type: 'chat',
+      folder: null,
+      _source: { author: 'gone' },
+      execute: playerExecute,
+    };
+    const list = [macro, playerMacro, orphan];
+    const macros = Object.assign(list, {
+      get: (id: string) => list.find(m => m.id === id),
+    });
     stubGame({ macros }, allowWrite);
-    return { execute };
+    return { execute, playerExecute };
   }
 
-  it('lists macros, optionally filtered by name', () => {
+  it('lists macros with their author and whether they can run', () => {
     setup();
-    const loop = new GameLoop();
-    expect(loop.listMacros()).toHaveLength(2);
-    expect(loop.listMacros({ search: 'daño' })).toEqual([
-      { id: 'mac1', name: 'Doble daño', type: 'script', folder: 'Combate' },
+    expect(new GameLoop().listMacros()).toEqual([
+      {
+        id: 'mac1',
+        name: 'Doble daño',
+        type: 'script',
+        folder: 'Combate',
+        author: 'Claude',
+        runnable: true,
+      },
+      { id: 'mac2', name: 'Saludo', type: 'script', folder: null, author: 'Ana', runnable: false },
+      { id: 'mac3', name: 'Huérfana', type: 'chat', folder: null, author: null, runnable: false },
     ]);
   });
 
-  it('runs a macro by name with args as scope and as args, returning its result', async () => {
+  it('searches by name or by exact id', () => {
+    setup();
+    const loop = new GameLoop();
+    expect(loop.listMacros({ search: 'daño' }).map(m => m.id)).toEqual(['mac1']);
+    expect(loop.listMacros({ search: 'mac2' }).map(m => m.id)).toEqual(['mac2']);
+  });
+
+  it('runs a GM macro by id or Macro.<id> uuid, with args as scope and as args', async () => {
     const { execute } = setup();
-    const r = await new GameLoop().runMacro({ macro: 'doble daño', args: { dano: 4 } });
+    const loop = new GameLoop();
+    const r = await loop.runMacro({ macro: 'mac1', args: { dano: 4 } });
     expect(execute).toHaveBeenCalledWith({ dano: 4, args: { dano: 4 } });
     expect(r).toEqual({ id: 'mac1', name: 'Doble daño', type: 'script', result: { dano: 8 } });
+    await loop.runMacro({ macro: 'Macro.mac1', args: { dano: 1 } });
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a name, pointing to the id', async () => {
+    const { execute } = setup();
+    await expect(new GameLoop().runMacro({ macro: 'doble daño' })).rejects.toThrow(
+      /macro id, not a name.*mac1/
+    );
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('never runs a macro made by a player or by a deleted user', async () => {
+    const { playerExecute } = setup();
+    const loop = new GameLoop();
+    await expect(loop.runMacro({ macro: 'mac2' })).rejects.toThrow(/created by a GM.*Ana/);
+    await expect(loop.runMacro({ macro: 'mac3' })).rejects.toThrow(/unknown or deleted user/);
+    expect(playerExecute).not.toHaveBeenCalled();
   });
 
   it('refuses unknown macros and disabled writes', async () => {
     setup();
-    await expect(new GameLoop().runMacro({ macro: 'Nada' })).rejects.toThrow(/Macro not found/);
+    await expect(new GameLoop().runMacro({ macro: 'nada' })).rejects.toThrow(/Macro not found/);
     vi.unstubAllGlobals();
     const { execute } = setup(false);
     await expect(new GameLoop().runMacro({ macro: 'mac1' })).rejects.toThrow(/disabled/);

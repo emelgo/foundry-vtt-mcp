@@ -371,24 +371,45 @@ export class GameLoop {
     return { shown: options.page ? 'page' : 'journal', to, name: doc.name };
   }
 
-  /** World macros the GM can run. */
+  /**
+   * World macros, with their author and whether the bridge may run them (only macros whose
+   * author is a GM). search matches the name or the id.
+   */
   listMacros(options: { search?: string } = {}): Array<{
     id: string;
     name: string;
     type: string;
     folder: string | null;
+    author: string | null;
+    runnable: boolean;
   }> {
     const g: any = (globalThis as any).game;
     const term = options.search?.trim().toLowerCase();
     return Array.from(g?.macros?.contents ?? g?.macros ?? [])
-      .filter((m: any) => !term || String(m.name).toLowerCase().includes(term))
-      .map((m: any) => ({ id: m.id, name: m.name, type: m.type, folder: m.folder?.name ?? null }));
+      .filter(
+        (m: any) =>
+          !term ||
+          String(m.name).toLowerCase().includes(term) ||
+          String(m.id).toLowerCase() === term
+      )
+      .map((m: any) => {
+        const author = macroAuthor(m);
+        return {
+          id: m.id,
+          name: m.name,
+          type: m.type,
+          folder: m.folder?.name ?? null,
+          author: author?.name ?? null,
+          runnable: !!author?.isGM,
+        };
+      });
   }
 
   /**
-   * Run a world macro. Script macros get the arguments as `scope` (and as `args` when the
-   * Advanced Macros module is active). Only existing macros can be run: this never executes
-   * code sent by the caller.
+   * Run a world macro by id (or Macro.<id> uuid). Only macros whose author is a GM can run,
+   * so a player-made macro never executes with the bridge's GM authority. Script macros get
+   * the arguments as `scope` (and as `args` when Advanced Macros is active). This never
+   * executes code sent by the caller.
    */
   async runMacro(options: { macro: string; args?: Record<string, any> }): Promise<{
     id: string;
@@ -398,16 +419,38 @@ export class GameLoop {
   }> {
     requireWrite('runMacro', options);
     const g: any = (globalThis as any).game;
-    const id = options.macro;
-    const macro =
-      g.macros?.get?.(id) ??
-      g.macros?.find?.((m: any) => m.name === id) ??
-      g.macros?.find?.((m: any) => m.name?.toLowerCase() === String(id).toLowerCase());
-    if (!macro) throw new Error(`Macro not found: ${id}`);
+    const raw = String(options.macro ?? '').trim();
+    const id = raw.startsWith('Macro.') ? raw.slice('Macro.'.length) : raw;
+    const macro = id ? g.macros?.get?.(id) : null;
+    if (!macro) {
+      const byName = g.macros?.find?.((m: any) => m.name?.toLowerCase() === raw.toLowerCase());
+      throw new Error(
+        byName
+          ? `run-macro takes a macro id, not a name: "${byName.name}" has id ${byName.id}`
+          : `Macro not found: ${raw} (use list-macros to get the id)`
+      );
+    }
+    const author = macroAuthor(macro);
+    if (!author?.isGM) {
+      throw new Error(
+        `Only macros created by a GM can be run; "${macro.name}" was created by ${
+          author?.name ?? 'an unknown or deleted user'
+        }`
+      );
+    }
     const scope = { ...(options.args ?? {}), args: options.args ?? {} };
     const result = await macro.execute(scope);
     return { id: macro.id, name: macro.name, type: macro.type, ...jsonSafeResult(result) };
   }
+}
+
+/** The User who created a macro (v13+: Macro#author), or null if unknown or deleted. */
+function macroAuthor(macro: any): any {
+  const g: any = (globalThis as any).game;
+  const author = macro?.author;
+  if (author && typeof author === 'object') return author;
+  const id = typeof author === 'string' ? author : macro?._source?.author;
+  return id ? (g?.users?.get?.(id) ?? null) : null;
 }
 
 /** A macro's return value, if it can be sent back as JSON (documents become their id/name). */
