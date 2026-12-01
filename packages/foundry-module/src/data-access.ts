@@ -30,6 +30,22 @@ export function currentScene(): any {
   return scenes?.current ?? scenes?.viewed ?? scenes?.active ?? null;
 }
 
+/**
+ * A level id that exists on the scene, for a token that may carry a stale one.
+ * Foundry v14 puts every token on a scene Level; a token whose `level` is not one of the
+ * scene's Levels is accepted on creation but refuses to move ("level must exist"). That
+ * happens when token data built without the scene (actor.getTokenDocument() with no parent
+ * defaults to "defaultLevel0000") lands on a scene whose levels have other ids.
+ * Returns the given level when valid, else the scene's initial level; undefined when the
+ * scene has no Levels at all (v13), meaning "do not touch the field".
+ */
+export function resolveTokenLevel(scene: any, level: unknown): string | undefined {
+  const levels = scene?.levels;
+  if (!levels || typeof levels.has !== 'function') return undefined;
+  if (typeof level === 'string' && levels.has(level)) return level;
+  return scene.initialLevel?.id ?? scene.firstLevel?.id ?? undefined;
+}
+
 /** Whether this client has a drawn canvas (false with core "noCanvas" or before it is ready). */
 function canvasReady(): boolean {
   const c: any = (globalThis as any).canvas;
@@ -5197,11 +5213,13 @@ export class FoundryDataAccess {
         if (scene) {
           const placement = request.placement || { type: 'center' };
           const position = this.calculateTokenPosition(placement.type, scene, 0);
-          const tokenData = {
+          const tokenData: Record<string, any> = {
             actorId: resultActor.id,
             x: position.x,
             y: position.y,
           };
+          const level = resolveTokenLevel(scene, undefined);
+          if (level) tokenData.level = level;
           await scene.createEmbeddedDocuments('Token', [tokenData], {});
           tokensPlaced = 1;
         }
@@ -5894,12 +5912,15 @@ export class FoundryDataAccess {
           } else {
           }
 
+          // Never carry a level from elsewhere: a stale one leaves the token unmovable (v14).
+          const level = resolveTokenLevel(scene, tokenDoc.level);
           tokenData.push({
             ...tokenDoc,
             x: position.x,
             y: position.y,
             actorId,
             hidden: placement.hidden,
+            ...(level ? { level } : {}),
           });
         } catch (error) {
           errors.push(
@@ -8661,14 +8682,13 @@ export class FoundryDataAccess {
         throw new Error(`Token ${data.tokenId} not found in current scene`);
       }
 
-      // Update token position
-      await token.update(
-        {
-          x: data.x,
-          y: data.y,
-        },
-        { animate: data.animate !== false }
-      );
+      // Update token position. A token on a level the scene no longer has cannot move
+      // (v14 "level must exist"), so such a token is put back on the scene's initial level.
+      const positionUpdate: Record<string, any> = { x: data.x, y: data.y };
+      const currentLevel = token._source?.level;
+      const validLevel = resolveTokenLevel(scene, currentLevel);
+      if (validLevel && validLevel !== currentLevel) positionUpdate.level = validLevel;
+      await token.update(positionUpdate, { animate: data.animate !== false });
 
       this.auditLog('moveToken', data, 'success');
 
@@ -8678,6 +8698,9 @@ export class FoundryDataAccess {
         tokenName: token.name,
         newPosition: { x: data.x, y: data.y },
         animated: data.animate !== false,
+        ...(positionUpdate.level
+          ? { levelRepaired: { from: currentLevel, to: positionUpdate.level } }
+          : {}),
       };
     } catch (error) {
       this.auditLog(
@@ -8722,6 +8745,12 @@ export class FoundryDataAccess {
       const cleanUpdates = Object.fromEntries(
         Object.entries(data.updates).filter(([_, v]) => v !== undefined)
       );
+
+      // Moving a token on a stale level fails in v14; repair the level along with the move.
+      if (('x' in cleanUpdates || 'y' in cleanUpdates) && !('level' in cleanUpdates)) {
+        const validLevel = resolveTokenLevel(scene, token._source?.level);
+        if (validLevel && validLevel !== token._source?.level) cleanUpdates.level = validLevel;
+      }
 
       // Apply updates
       await token.update(cleanUpdates);
