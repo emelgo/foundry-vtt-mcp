@@ -31,6 +31,7 @@ import { QuestCreationTools } from './tools/quest-creation.js';
 import { GameLoopTools } from './tools/game-loop.js';
 import { CombatTools } from './tools/combat.js';
 import { SceneEnvironmentTools } from './tools/scene-environment.js';
+import { InventoryCalendarTools } from './tools/inventory-calendar.js';
 import { ImageTools } from './tools/images.js';
 import { CampaignCodexTools } from './tools/campaign-codex.js';
 
@@ -1221,6 +1222,7 @@ async function startBackend(): Promise<void> {
   });
   const combatTools = new CombatTools({ foundryClient, logger });
   const sceneEnvironmentTools = new SceneEnvironmentTools({ foundryClient, logger });
+  const inventoryCalendarTools = new InventoryCalendarTools({ foundryClient, logger });
   const imageTools = new ImageTools({ foundryClient, logger });
   const campaignCodexTools = new CampaignCodexTools({ foundryClient, logger });
 
@@ -1459,6 +1461,7 @@ async function startBackend(): Promise<void> {
     ...gameLoopTools.getToolDefinitions(),
     ...combatTools.getToolDefinitions(),
     ...sceneEnvironmentTools.getToolDefinitions(),
+    ...inventoryCalendarTools.getToolDefinitions(),
     ...imageTools.getToolDefinitions(),
     ...campaignCodexTools.getToolDefinitions(),
 
@@ -1766,6 +1769,14 @@ async function startBackend(): Promise<void> {
 
                 case 'draw-roll-table':
                   result = await sceneEnvironmentTools.handleDrawRollTable(args);
+                  break;
+
+                case 'transfer-item':
+                  result = await inventoryCalendarTools.handleTransferItem(args);
+                  break;
+
+                case 'manage-calendar':
+                  result = await inventoryCalendarTools.handleManageCalendar(args);
                   break;
 
                 case 'get-combat-state':

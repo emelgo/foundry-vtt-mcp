@@ -49,6 +49,20 @@ export class PermissionManager {
       settingKey: 'allowWriteOperations',
       requiresGM: false,
     },
+    transferItem: {
+      name: 'Transfer Item',
+      level: PERMISSION_LEVELS.MEDIUM_RISK,
+      description: 'Move items and coins between actors or tokens (trades, thefts, loot)',
+      settingKey: 'allowWriteOperations',
+      requiresGM: false,
+    },
+    manageCalendar: {
+      name: 'Manage Calendar',
+      level: PERMISSION_LEVELS.MEDIUM_RISK,
+      description: 'Load a custom calendar into Mini Calendar',
+      settingKey: 'allowWriteOperations',
+      requiresGM: false,
+    },
     advanceTime: {
       name: 'Advance Time',
       level: PERMISSION_LEVELS.MEDIUM_RISK,

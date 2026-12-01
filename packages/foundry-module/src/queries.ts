@@ -5,6 +5,7 @@ import { guardQueryHandler } from './query-guard.js';
 import { GameLoop } from './game-loop.js';
 import { CombatTools } from './combat.js';
 import { SceneEnvironment } from './scene-environment.js';
+import { InventoryCalendar } from './inventory-calendar.js';
 import { CampaignCodexTools } from './campaign-codex.js';
 import { ImageTools } from './images.js';
 
@@ -13,6 +14,7 @@ export class QueryHandlers {
   public gameLoop: GameLoop;
   public combat: CombatTools;
   public sceneEnvironment: SceneEnvironment;
+  public inventoryCalendar: InventoryCalendar;
   public campaignCodex: CampaignCodexTools;
   public images: ImageTools;
   private comfyuiManager: ComfyUIManager;
@@ -22,6 +24,7 @@ export class QueryHandlers {
     this.gameLoop = new GameLoop();
     this.combat = new CombatTools();
     this.sceneEnvironment = new SceneEnvironment();
+    this.inventoryCalendar = new InventoryCalendar();
     this.campaignCodex = new CampaignCodexTools();
     this.images = new ImageTools();
     this.comfyuiManager = new ComfyUIManager();
@@ -211,6 +214,12 @@ export class QueryHandlers {
     CONFIG.queries[`${modulePrefix}.advanceTime`] = gm(d => this.sceneEnvironment.advanceTime(d));
     CONFIG.queries[`${modulePrefix}.drawRollTable`] = gm(d =>
       this.sceneEnvironment.drawRollTable(d)
+    );
+    CONFIG.queries[`${modulePrefix}.transferItem`] = gm(d =>
+      this.inventoryCalendar.transferItem(d)
+    );
+    CONFIG.queries[`${modulePrefix}.manageCalendar`] = gm(d =>
+      this.inventoryCalendar.manageCalendar(d)
     );
     CONFIG.queries[`${modulePrefix}.codexList`] = gm(d => this.campaignCodex.listSheets(d));
     CONFIG.queries[`${modulePrefix}.codexGet`] = gm(d => this.campaignCodex.getSheet(d));
