@@ -20,6 +20,22 @@ const SEARCH_INDEX_BUDGET_MS = 7000;
 /** Pack indexes loaded at the same time during a search. */
 const SEARCH_INDEX_CONCURRENCY = 4;
 
+/**
+ * The scene the bridge works on. game.scenes.current is the scene drawn on this client's
+ * canvas, which does not exist when the canvas is disabled (core "noCanvas", the fast way to
+ * run an unattended GM browser without a GPU); fall back to the viewed, then the active scene.
+ */
+export function currentScene(): any {
+  const scenes: any = (globalThis as any).game?.scenes;
+  return scenes?.current ?? scenes?.viewed ?? scenes?.active ?? null;
+}
+
+/** Whether this client has a drawn canvas (false with core "noCanvas" or before it is ready). */
+function canvasReady(): boolean {
+  const c: any = (globalThis as any).canvas;
+  return !!(c?.ready && c?.hud);
+}
+
 /** Escape text so it renders as written when Foundry inserts it as HTML. */
 function escapeHTML(text: string): string {
   return text.replace(/[&<>"']/g, c => HTML_ESCAPES[c]);
@@ -3969,7 +3985,7 @@ export class FoundryDataAccess {
    * Get active scene information
    */
   async getActiveScene(): Promise<SceneInfo> {
-    const scene = (game.scenes as any).current;
+    const scene = currentScene();
     if (!scene) {
       throw new Error(ERROR_MESSAGES.SCENE_NOT_FOUND);
     }
@@ -5842,7 +5858,7 @@ export class FoundryDataAccess {
     // Audit the permission check
     permissionManager.auditPermissionCheck('modifyScene', permissionCheck, placement);
 
-    const scene = (game.scenes as any).current;
+    const scene = currentScene();
     if (!scene) {
       throw new Error('No active scene found');
     }
@@ -7624,7 +7640,7 @@ export class FoundryDataAccess {
     let token: any = null;
     let actor: any = null;
     if (data.tokenId) {
-      token = (canvas as any)?.scene?.tokens?.get(data.tokenId) ?? null;
+      token = currentScene()?.tokens?.get(data.tokenId) ?? null;
       if (!token) {
         throw new Error(`Token not found on the current scene: ${data.tokenId}`);
       }
@@ -7654,7 +7670,10 @@ export class FoundryDataAccess {
 
     const whisperIds = data.whisperTo?.length ? this.resolveWhisperTargets(data.whisperTo) : [];
     // A whisper has to be a real message; a bubble would show the line to the whole table.
-    const useChatLog = !!data.chatLog || whisperIds.length > 0;
+    // Without a drawn canvas there is no bubble HUD to broadcast from, so the line goes to
+    // the chat log instead (it still names the speaker).
+    const noCanvas = !canvasReady();
+    const useChatLog = !!data.chatLog || whisperIds.length > 0 || noCanvas;
 
     if (!useChatLog) {
       if (!token) {
@@ -7723,6 +7742,11 @@ export class FoundryDataAccess {
       polyglotApplied: applyPolyglot,
       delivery: whisperIds.length > 0 ? 'whisper' : 'chatLog',
       ...(whisperIds.length > 0 ? { whisperedTo: whisperIds.length } : {}),
+      ...(noCanvas && !data.chatLog && whisperIds.length === 0
+        ? {
+            note: 'The GM client has no canvas, so the line went to the chat log instead of a bubble.',
+          }
+        : {}),
     };
   }
 
@@ -8623,7 +8647,7 @@ export class FoundryDataAccess {
     }
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }
@@ -8680,7 +8704,7 @@ export class FoundryDataAccess {
     }
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }
@@ -8735,7 +8759,7 @@ export class FoundryDataAccess {
     }
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }
@@ -8789,7 +8813,7 @@ export class FoundryDataAccess {
     this.validateFoundryState();
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }
@@ -8853,7 +8877,7 @@ export class FoundryDataAccess {
     }
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }

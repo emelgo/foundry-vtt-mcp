@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FoundryDataAccess } from './data-access.js';
 
-function setupFoundry(options: { polyglot?: boolean; allowWriteOperations?: boolean } = {}) {
+function setupFoundry(
+  options: { polyglot?: boolean; allowWriteOperations?: boolean; noCanvas?: boolean } = {}
+) {
   const scene: any = { id: 'scene-1', tokens: new Map() };
 
   // A placeable Token and its TokenDocument are different objects: only the
@@ -40,7 +42,10 @@ function setupFoundry(options: { polyglot?: boolean; allowWriteOperations?: bool
     world: { id: 'world-1' },
     user: { id: 'gm', name: 'Gamemaster' },
     actors,
-    scenes: [scene],
+    scenes: Object.assign([scene], {
+      current: options.noCanvas ? undefined : scene,
+      active: scene,
+    }),
     // Foundry refuses a duplicate user name, but compares names case-sensitively
     // (User._preCreateOperation, v14), so "Taco" and "TaCo" can both exist.
     users: [
@@ -58,7 +63,10 @@ function setupFoundry(options: { polyglot?: boolean; allowWriteOperations?: bool
       get: (id: string) => (id === 'polyglot' && options.polyglot ? { active: true } : undefined),
     },
   });
-  vi.stubGlobal('canvas', { scene, hud: { bubbles: { broadcast } } });
+  vi.stubGlobal(
+    'canvas',
+    options.noCanvas ? { ready: false } : { ready: true, scene, hud: { bubbles: { broadcast } } }
+  );
   vi.stubGlobal('ChatMessage', { create, getSpeaker });
   vi.stubGlobal('CONST', { CHAT_MESSAGE_STYLES: { IC: 2 } });
 
@@ -444,6 +452,30 @@ describe('FoundryDataAccess.createChatMessage', () => {
       await expect(dataAccess.createChatMessage({ content: 'Nadie habla.' })).rejects.toThrow(
         /actorIdentifier, tokenId or alias/
       );
+    });
+  });
+
+  describe('without a canvas (core noCanvas)', () => {
+    it('delivers a bubble request to the chat log instead, and says so', async () => {
+      const { dataAccess, create, broadcast } = setupFoundry({ noCanvas: true });
+
+      const result = await dataAccess.createChatMessage({
+        actorIdentifier: 'Wenet',
+        content: 'Hola.',
+      });
+
+      expect(broadcast).not.toHaveBeenCalled();
+      expect(create).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({ delivery: 'chatLog' });
+      expect(result.note).toMatch(/no canvas/i);
+    });
+
+    it('still finds a token by id on the active scene', async () => {
+      const { dataAccess, create } = setupFoundry({ noCanvas: true });
+
+      await dataAccess.createChatMessage({ tokenId: 'tok-1', content: 'Aquí.' });
+
+      expect(create.mock.calls[0][0].speaker).toMatchObject({ token: 'tok-1', scene: 'scene-1' });
     });
   });
 });
