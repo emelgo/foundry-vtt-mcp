@@ -4,6 +4,7 @@ import { QueryHandlers } from './queries.js';
 import { ModuleSettings } from './settings.js';
 import { CampaignHooks } from './campaign-hooks.js';
 import { ComfyUIManager } from './comfyui-manager.js';
+import { applyHeadlessCanvasSetting } from './headless-canvas.js';
 // Connection control now handled through settings menu
 
 /**
@@ -541,6 +542,12 @@ Hooks.once('init', async () => {
 });
 
 Hooks.once('ready', async () => {
+  try {
+    // Unattended users listed in the world setting get the canvas switched off (one reload).
+    if (await applyHeadlessCanvasSetting(MODULE_ID)) return;
+  } catch (error) {
+    console.warn(`[${MODULE_ID}] Could not apply the no-canvas setting:`, error);
+  }
   try {
     await foundryMCPBridge.onReady();
 

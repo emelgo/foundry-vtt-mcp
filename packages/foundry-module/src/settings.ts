@@ -313,6 +313,19 @@ export class ModuleSettings {
     // SECTION 4: CONNECTION BEHAVIOR
     // ============================================================================
 
+    game.settings.register(this.moduleId, 'noCanvasUsers', {
+      name: 'Users Without Canvas',
+      hint:
+        'Comma-separated user names (e.g. an unattended GM run by a server browser). When one of ' +
+        'them loads the world, the bridge turns on "Disable Game Canvas" in that browser and ' +
+        'reloads once. Without a GPU the canvas makes every bridge request slow. Players listed ' +
+        'here would lose their map, so only list automation users.',
+      scope: 'world',
+      config: true,
+      type: String,
+      default: '',
+    });
+
     game.settings.register(this.moduleId, 'warmCompendiumIndexes', {
       name: 'Preload Compendium Indexes',
       hint:
