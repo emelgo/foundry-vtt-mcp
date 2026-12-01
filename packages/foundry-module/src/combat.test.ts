@@ -245,7 +245,7 @@ describe('CombatTools.applyDamage', () => {
     let r = await tools.applyDamage({ targets: ['Guardia'], amount: 50 });
     expect(r.results[0]).toMatchObject({ after: { value: 0 }, rules: 'plain' });
     r = await tools.applyDamage({ targets: ['Guardia'], amount: 30, type: 'healing' });
-    expect(r.results[0]!.after.value).toBe(10);
+    expect(r.results[0].after.value).toBe(10);
   });
 
   it('refuses targets without hit points and bad amounts', async () => {

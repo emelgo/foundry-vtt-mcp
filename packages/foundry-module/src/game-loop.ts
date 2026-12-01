@@ -228,7 +228,7 @@ export class GameLoop {
       waitedMs = Date.now() - started;
       found = select(after);
     }
-    const last = found.length ? found[found.length - 1]!.seq : this.seq;
+    const last = found.length ? found[found.length - 1].seq : this.seq;
     return {
       events: found,
       lastSeq: Math.max(last, after),
