@@ -379,7 +379,7 @@ export class FoundryConnector {
       const timeout = setTimeout(() => {
         this.pendingQueries.delete(queryId);
         reject(new Error(`Query timeout: ${method}`));
-      }, 10000); // 10 second timeout
+      }, this.config.queryTimeout ?? 10000); // FOUNDRY_QUERY_TIMEOUT (default 10 s)
 
       this.pendingQueries.set(queryId, { resolve, reject, timeout });
 
