@@ -30,6 +30,36 @@ export function currentScene(): any {
   return scenes?.current ?? scenes?.viewed ?? scenes?.active ?? null;
 }
 
+/**
+ * A level id that exists on the scene, for a token that may carry a stale one.
+ * Foundry v14 puts every token on a scene Level; a token whose `level` is not one of the
+ * scene's Levels is accepted on creation but refuses to move ("level must exist"). That
+ * happens when token data built without the scene (actor.getTokenDocument() with no parent
+ * defaults to "defaultLevel0000") lands on a scene whose levels have other ids.
+ * Returns the given level when valid, else the scene's initial level; undefined when the
+ * scene has no Levels at all (v13), meaning "do not touch the field".
+ */
+export function resolveTokenLevel(scene: any, level: unknown): string | undefined {
+  const levels = scene?.levels;
+  if (!levels || typeof levels.has !== 'function') return undefined;
+  if (typeof level === 'string' && levels.has(level)) return level;
+  return scene.initialLevel?.id ?? scene.firstLevel?.id ?? undefined;
+}
+
+/** Pages a single create-journal call may create. */
+const MAX_JOURNAL_PAGES = 50;
+
+/**
+ * Markdown to HTML with the converter Foundry ships (showdown, with core's options), so a
+ * Markdown page created through the API renders like one written in the editor.
+ */
+export function markdownToHTML(markdown: string): string {
+  const sd: any = (globalThis as any).showdown;
+  if (!sd?.Converter) return markdown;
+  const options = (globalThis as any).CONST?.SHOWDOWN_OPTIONS ?? {};
+  return new sd.Converter(options).makeHtml(markdown);
+}
+
 /** Whether this client has a drawn canvas (false with core "noCanvas" or before it is ready). */
 function canvasReady(): boolean {
   const c: any = (globalThis as any).canvas;
@@ -4412,6 +4442,112 @@ export class FoundryDataAccess {
   }
 
   /**
+   * Create a plain journal entry (not a quest): optional folder, any number of text pages in
+   * HTML or Markdown, and a default visibility for players. Markdown is converted to HTML
+   * here with Foundry's own converter, because Foundry only converts it in the page editor;
+   * a page created with Markdown alone would render empty.
+   */
+  async createJournal(request: {
+    name: string;
+    pages?: Array<{ name?: string; content: string; format?: 'html' | 'markdown' }>;
+    folder?: string | null;
+    ownership?: 'none' | 'limited' | 'observer' | 'owner';
+  }): Promise<{
+    id: string;
+    name: string;
+    folder: string | null;
+    ownership: string;
+    pages: Array<{ id: string; name: string; format: string }>;
+  }> {
+    this.validateFoundryState();
+
+    const permissionCheck = permissionManager.checkWritePermission('createJournal');
+    if (!permissionCheck.allowed) {
+      throw new Error(`${ERROR_MESSAGES.ACCESS_DENIED}: ${permissionCheck.reason}`);
+    }
+    permissionManager.auditPermissionCheck('createJournal', permissionCheck, request);
+
+    const name = typeof request.name === 'string' ? request.name.trim() : '';
+    if (!name) throw new Error('name is required');
+    const inputPages = request.pages ?? [];
+    if (!Array.isArray(inputPages)) throw new Error('pages must be an array');
+    if (inputPages.length > MAX_JOURNAL_PAGES) {
+      throw new Error(`At most ${MAX_JOURNAL_PAGES} pages per journal`);
+    }
+
+    const LEVELS: any = (CONST as any).DOCUMENT_OWNERSHIP_LEVELS ?? {};
+    const ownershipKey = request.ownership ?? 'none';
+    const ownershipLevel = (
+      {
+        none: LEVELS.NONE,
+        limited: LEVELS.LIMITED,
+        observer: LEVELS.OBSERVER,
+        owner: LEVELS.OWNER,
+      } as Record<string, number | undefined>
+    )[ownershipKey];
+    if (ownershipLevel === undefined) throw new Error(`Unknown ownership: ${ownershipKey}`);
+
+    const FORMATS: any = (CONST as any).JOURNAL_ENTRY_PAGE_FORMATS ?? { HTML: 1, MARKDOWN: 2 };
+    const pages = inputPages.map((page, i) => {
+      if (!page || typeof page.content !== 'string') {
+        throw new Error(`pages[${i}].content is required and must be a string`);
+      }
+      const pageName = (typeof page.name === 'string' && page.name.trim()) || `${name} ${i + 1}`;
+      if (page.format === 'markdown') {
+        return {
+          type: 'text',
+          name: pageName,
+          text: {
+            format: FORMATS.MARKDOWN,
+            markdown: page.content,
+            content: markdownToHTML(page.content),
+          },
+        };
+      }
+      return {
+        type: 'text',
+        name: pageName,
+        text: { format: FORMATS.HTML, content: page.content },
+      };
+    });
+
+    const folderName = typeof request.folder === 'string' ? request.folder.trim() : '';
+    const folderId = folderName ? await this.getOrCreateFolder(folderName, 'JournalEntry') : null;
+
+    try {
+      const journal: any = await JournalEntry.create({
+        name,
+        pages,
+        ownership: { default: ownershipLevel },
+        ...(folderId ? { folder: folderId } : {}),
+      } as any);
+      if (!journal) throw new Error('Foundry did not create the journal');
+
+      const result = {
+        id: journal.id,
+        name: journal.name,
+        folder: folderId ? folderName : null,
+        ownership: ownershipKey,
+        pages: (journal.pages?.contents ?? []).map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          format: p.text?.format === FORMATS.MARKDOWN ? 'markdown' : 'html',
+        })),
+      };
+      this.auditLog('createJournal', { name, pageCount: pages.length }, 'success');
+      return result;
+    } catch (error) {
+      this.auditLog(
+        'createJournal',
+        { name },
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  /**
    * List all journal entries with page metadata
    */
   async listJournals(): Promise<
@@ -5197,11 +5333,13 @@ export class FoundryDataAccess {
         if (scene) {
           const placement = request.placement || { type: 'center' };
           const position = this.calculateTokenPosition(placement.type, scene, 0);
-          const tokenData = {
+          const tokenData: Record<string, any> = {
             actorId: resultActor.id,
             x: position.x,
             y: position.y,
           };
+          const level = resolveTokenLevel(scene, undefined);
+          if (level) tokenData.level = level;
           await scene.createEmbeddedDocuments('Token', [tokenData], {});
           tokensPlaced = 1;
         }
@@ -5894,12 +6032,15 @@ export class FoundryDataAccess {
           } else {
           }
 
+          // Never carry a level from elsewhere: a stale one leaves the token unmovable (v14).
+          const level = resolveTokenLevel(scene, tokenDoc.level);
           tokenData.push({
             ...tokenDoc,
             x: position.x,
             y: position.y,
             actorId,
             hidden: placement.hidden,
+            ...(level ? { level } : {}),
           });
         } catch (error) {
           errors.push(
@@ -8661,14 +8802,13 @@ export class FoundryDataAccess {
         throw new Error(`Token ${data.tokenId} not found in current scene`);
       }
 
-      // Update token position
-      await token.update(
-        {
-          x: data.x,
-          y: data.y,
-        },
-        { animate: data.animate !== false }
-      );
+      // Update token position. A token on a level the scene no longer has cannot move
+      // (v14 "level must exist"), so such a token is put back on the scene's initial level.
+      const positionUpdate: Record<string, any> = { x: data.x, y: data.y };
+      const currentLevel = token._source?.level;
+      const validLevel = resolveTokenLevel(scene, currentLevel);
+      if (validLevel && validLevel !== currentLevel) positionUpdate.level = validLevel;
+      await token.update(positionUpdate, { animate: data.animate !== false });
 
       this.auditLog('moveToken', data, 'success');
 
@@ -8678,6 +8818,9 @@ export class FoundryDataAccess {
         tokenName: token.name,
         newPosition: { x: data.x, y: data.y },
         animated: data.animate !== false,
+        ...(positionUpdate.level
+          ? { levelRepaired: { from: currentLevel, to: positionUpdate.level } }
+          : {}),
       };
     } catch (error) {
       this.auditLog(
@@ -8722,6 +8865,12 @@ export class FoundryDataAccess {
       const cleanUpdates = Object.fromEntries(
         Object.entries(data.updates).filter(([_, v]) => v !== undefined)
       );
+
+      // Moving a token on a stale level fails in v14; repair the level along with the move.
+      if (('x' in cleanUpdates || 'y' in cleanUpdates) && !('level' in cleanUpdates)) {
+        const validLevel = resolveTokenLevel(scene, token._source?.level);
+        if (validLevel && validLevel !== token._source?.level) cleanUpdates.level = validLevel;
+      }
 
       // Apply updates
       await token.update(cleanUpdates);

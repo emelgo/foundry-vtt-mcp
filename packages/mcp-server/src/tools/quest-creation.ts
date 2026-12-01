@@ -36,6 +36,23 @@ interface QuestJournalResult {
   success: boolean;
 }
 
+/** Arguments of create-journal (validated before reaching Foundry). */
+export const CreateJournalSchema = z.object({
+  name: z.string().trim().min(1, 'Journal name is required'),
+  folder: z.string().trim().min(1).optional(),
+  ownership: z.enum(['none', 'limited', 'observer', 'owner']).optional(),
+  pages: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).optional(),
+        content: z.string(),
+        format: z.enum(['html', 'markdown']).optional(),
+      })
+    )
+    .max(50, 'At most 50 pages per journal')
+    .optional(),
+});
+
 /**
  * Folder filter for list-journals. Matching is a case-insensitive substring of the folder
  * path ("Campaign/NPCs"); journals with no folder never match `folder` and are never excluded.
@@ -232,6 +249,50 @@ export class QuestCreationTools {
             },
           },
           required: ['journalId', 'pageId', 'newContent'],
+        },
+      },
+      {
+        name: 'create-journal',
+        description:
+          'Create a plain journal entry (lore, NPC notes, handouts, session logs; for quests use ' +
+          'create-quest-journal). Optional folder (created if missing), any number of text pages ' +
+          'in HTML or Markdown, and who can see it (hidden from players by default). Requires ' +
+          'Allow Write Operations in the bridge module settings.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Journal name.' },
+            folder: {
+              type: 'string',
+              description: 'Journal folder name; created if no folder with that exact name exists.',
+            },
+            ownership: {
+              type: 'string',
+              enum: ['none', 'limited', 'observer', 'owner'],
+              description:
+                'Default access for players: none (GM only, the default), limited, observer ' +
+                '(can read) or owner (can edit).',
+            },
+            pages: {
+              type: 'array',
+              maxItems: 50,
+              description: 'Text pages, in order. May be empty for a blank journal.',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string', description: 'Page name (defaults to "<journal> <n>").' },
+                  content: { type: 'string', description: 'Page text, as HTML or Markdown.' },
+                  format: {
+                    type: 'string',
+                    enum: ['html', 'markdown'],
+                    description: 'Format of content (default html).',
+                  },
+                },
+                required: ['content'],
+              },
+            },
+          },
+          required: ['name'],
         },
       },
       {
@@ -767,6 +828,22 @@ export class QuestCreationTools {
       };
     } catch (error) {
       this.errorHandler.handleToolError(error, 'list-journals', 'journal listing');
+    }
+  }
+
+  /**
+   * Handle create-journal: a plain journal entry with text pages.
+   */
+  async handleCreateJournal(args: any): Promise<any> {
+    try {
+      const request = CreateJournalSchema.parse(args);
+      const result = await this.foundryClient.query('foundry-mcp-bridge.createJournal', request);
+      if (!result || result.error) {
+        throw new Error(result?.error || 'Failed to create journal');
+      }
+      return { success: true, ...result };
+    } catch (error) {
+      this.errorHandler.handleToolError(error, 'create-journal', 'journal creation');
     }
   }
 

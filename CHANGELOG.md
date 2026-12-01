@@ -6,6 +6,26 @@
 
 - **Windows installer build** (#134) — the bundled Node.js is now unpacked with Windows' built-in `tar`, after a GitHub runner image update broke `Expand-Archive` under Windows PowerShell 5.1
 
+## v0.8.6-emelgo.1 (2026-12-01) — emelgo fork
+
+First release of the `emelgo/foundry-vtt-mcp` fork, based on upstream v0.8.6 (commit `004e715`). Built for an unattended GM browser with the game canvas disabled.
+
+### New Features
+
+- **`create-journal`** — create a plain journal entry (lore, NPC notes, handouts): optional folder (created if missing), text pages in HTML or Markdown, and default player access (GM only unless asked). Markdown is converted with Foundry's own converter, since Foundry only converts it in the page editor.
+- **`create-chat-message` narration** — pass `alias` instead of an actor or token to post a line under a free speaker name (the GM as narrator).
+- **`list-journals`** reports each journal's folder path and the modules that flag it, and filters with `folder` / `excludeFolders`.
+- **Users Without Canvas** world setting — when a listed user (an unattended GM in a server browser) loads the world, the bridge turns on core "Disable Game Canvas" in that browser and reloads once.
+- **Preload Compendium Indexes** world setting (on by default) — the GM loads every compendium search index in the background after the world loads.
+- **`FOUNDRY_QUERY_TIMEOUT`** — MCP server per-query timeout (default 10 s, as before).
+
+### Fixes
+
+- **`move-token` / `update-token` "level must exist" on Foundry v14** — a token whose `level` is not one of its scene's Levels is created without error but cannot move. It happens when token data built without the scene (defaulting to `defaultLevel0000`) lands on a scene whose levels have other ids. Moving now puts such a token back on the scene's initial level (reported as `levelRepaired`); tokens the bridge places always get a valid level.
+- **The bridge works with the canvas disabled (core `noCanvas`)** — the current scene falls back to the viewed or active scene, so `get-current-scene`, token tools and placing tokens on actor creation work without a canvas; a speech bubble becomes a chat-log line. Without a GPU the canvas blocks the browser ~1.5 s per event and made most queries time out.
+- **`search-compendium` timed out on cold indexes** — pack indexes load in parallel within a 7 s budget; packs not ready yet are returned in `skippedPacks` with a note to retry.
+- **`manage-playlists` create always failed on v14** — it called `createDocuments` on the world collection; it now uses `Playlist.createDocuments`.
+
 ## v0.8.6 (2026-11-04)
 
 ### New Features

@@ -66,6 +66,7 @@ export class QueryHandlers {
     CONFIG.queries[`${modulePrefix}.validateWritePermissions`] =
       this.handleValidateWritePermissions.bind(this);
     CONFIG.queries[`${modulePrefix}.createJournalEntry`] = this.handleCreateJournalEntry.bind(this);
+    CONFIG.queries[`${modulePrefix}.createJournal`] = this.handleCreateJournal.bind(this);
     CONFIG.queries[`${modulePrefix}.listJournals`] = this.handleListJournals.bind(this);
     CONFIG.queries[`${modulePrefix}.getJournalContent`] = this.handleGetJournalContent.bind(this);
     CONFIG.queries[`${modulePrefix}.getJournalPageContent`] =
@@ -666,6 +667,28 @@ export class QueryHandlers {
     } catch (error) {
       throw new Error(
         `Failed to create journal entry: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+    }
+  }
+
+  /**
+   * Handle plain journal creation (create-journal)
+   */
+  async handleCreateJournal(data: any): Promise<any> {
+    const gmCheck = this.validateGMAccess();
+    if (!gmCheck.allowed) {
+      return { error: 'Access denied', success: false };
+    }
+    try {
+      return await this.dataAccess.createJournal({
+        name: data?.name,
+        pages: data?.pages,
+        folder: data?.folder,
+        ownership: data?.ownership,
+      });
+    } catch (error) {
+      throw new Error(
+        `Failed to create journal: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
     }
   }

@@ -208,6 +208,8 @@ export class TokenManipulationTools {
         tokenId,
         newPosition: { x, y },
         animated: animate,
+        // v14: the bridge put a token on a level its scene no longer has back on a valid one.
+        ...(result?.levelRepaired ? { levelRepaired: result.levelRepaired } : {}),
       };
     } catch (error) {
       this.logger.error('Failed to move token', error);
