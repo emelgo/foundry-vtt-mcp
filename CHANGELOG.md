@@ -26,6 +26,7 @@
   - **`manage-doors`** — open, close or lock doors by id or all.
   - **`advance-time`** — move the world clock forward (up to a year).
   - **`draw-roll-table`** — draw from a roll table and post it public, GM-only, blind or self.
+- **Campaign Codex tools** (need the `campaign-codex` module): **`codex-list`**, **`codex-get`** (description, links by name, shop inventory), **`codex-create`** (npc, location, shop, region, group, quest; an NPC can link an actor; HTML or Markdown description), **`codex-set-description`**, **`codex-link`** (two-way links through Campaign Codex's own functions; group members) and **`codex-shop-add-items`** (items by compendium uuid or world name, quantities, price markup).
 - **`FOUNDRY_DEFAULT_ROLL_VISIBILITY`** (`public` / `private`) — `request-player-rolls` uses it when the call leaves visibility out, instead of requiring the AI to ask a human; unset keeps the original behaviour.
 
 ## v0.8.6-emelgo.1 (2026-12-01) — emelgo fork
