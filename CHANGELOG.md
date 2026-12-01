@@ -6,7 +6,9 @@
 
 - **Windows installer build** (#134) — the bundled Node.js is now unpacked with Windows' built-in `tar`, after a GitHub runner image update broke `Expand-Archive` under Windows PowerShell 5.1
 
-## Unreleased (emelgo fork)
+## v0.8.6-emelgo.3 (2026-12-01) — emelgo fork
+
+Tools to use images saved by a separate image MCP, and `run-macro` limited to GM macros (71 → 72 tools in total).
 
 ### New Features
 
