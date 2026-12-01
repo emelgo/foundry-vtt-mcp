@@ -49,6 +49,13 @@ export class PermissionManager {
       settingKey: 'allowWriteOperations',
       requiresGM: false,
     },
+    advanceTime: {
+      name: 'Advance Time',
+      level: PERMISSION_LEVELS.MEDIUM_RISK,
+      description: 'Move the world clock forward',
+      settingKey: 'allowWriteOperations',
+      requiresGM: false,
+    },
     manageCombat: {
       name: 'Manage Combat',
       level: PERMISSION_LEVELS.MEDIUM_RISK,

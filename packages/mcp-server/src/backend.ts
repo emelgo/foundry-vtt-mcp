@@ -30,6 +30,7 @@ import { EffectManagementTools } from './tools/effect-management.js';
 import { QuestCreationTools } from './tools/quest-creation.js';
 import { GameLoopTools } from './tools/game-loop.js';
 import { CombatTools } from './tools/combat.js';
+import { SceneEnvironmentTools } from './tools/scene-environment.js';
 
 import { DiceRollTools } from './tools/dice-roll.js';
 
@@ -1217,6 +1218,7 @@ async function startBackend(): Promise<void> {
     queryTimeoutMs: config.foundry.queryTimeout ?? 10000,
   });
   const combatTools = new CombatTools({ foundryClient, logger });
+  const sceneEnvironmentTools = new SceneEnvironmentTools({ foundryClient, logger });
 
   const chatTools = new ChatTools({ foundryClient, logger });
 
@@ -1452,6 +1454,7 @@ async function startBackend(): Promise<void> {
     ...questCreationTools.getToolDefinitions(),
     ...gameLoopTools.getToolDefinitions(),
     ...combatTools.getToolDefinitions(),
+    ...sceneEnvironmentTools.getToolDefinitions(),
 
     ...chatTools.getToolDefinitions(),
 
@@ -1697,6 +1700,26 @@ async function startBackend(): Promise<void> {
                 case 'replace-journal-page':
                   result = await questCreationTools.handleReplaceJournalPage(args);
 
+                  break;
+
+                case 'get-scene-environment':
+                  result = await sceneEnvironmentTools.handleGetSceneEnvironment();
+                  break;
+
+                case 'set-scene-lighting':
+                  result = await sceneEnvironmentTools.handleSetSceneLighting(args);
+                  break;
+
+                case 'manage-doors':
+                  result = await sceneEnvironmentTools.handleManageDoors(args);
+                  break;
+
+                case 'advance-time':
+                  result = await sceneEnvironmentTools.handleAdvanceTime(args);
+                  break;
+
+                case 'draw-roll-table':
+                  result = await sceneEnvironmentTools.handleDrawRollTable(args);
                   break;
 
                 case 'get-combat-state':

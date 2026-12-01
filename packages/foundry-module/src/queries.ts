@@ -4,17 +4,20 @@ import { ComfyUIManager } from './comfyui-manager.js';
 import { guardQueryHandler } from './query-guard.js';
 import { GameLoop } from './game-loop.js';
 import { CombatTools } from './combat.js';
+import { SceneEnvironment } from './scene-environment.js';
 
 export class QueryHandlers {
   public dataAccess: FoundryDataAccess;
   public gameLoop: GameLoop;
   public combat: CombatTools;
+  public sceneEnvironment: SceneEnvironment;
   private comfyuiManager: ComfyUIManager;
 
   constructor() {
     this.dataAccess = new FoundryDataAccess();
     this.gameLoop = new GameLoop();
     this.combat = new CombatTools();
+    this.sceneEnvironment = new SceneEnvironment();
     this.comfyuiManager = new ComfyUIManager();
   }
 
@@ -192,6 +195,17 @@ export class QueryHandlers {
     CONFIG.queries[`${modulePrefix}.getCombatState`] = gm(d => this.combat.getCombatState(d));
     CONFIG.queries[`${modulePrefix}.manageCombat`] = gm(d => this.combat.manageCombat(d));
     CONFIG.queries[`${modulePrefix}.applyDamage`] = gm(d => this.combat.applyDamage(d));
+    CONFIG.queries[`${modulePrefix}.getSceneEnvironment`] = gm(() =>
+      this.sceneEnvironment.getSceneEnvironment()
+    );
+    CONFIG.queries[`${modulePrefix}.setSceneLighting`] = gm(d =>
+      this.sceneEnvironment.setSceneLighting(d)
+    );
+    CONFIG.queries[`${modulePrefix}.manageDoors`] = gm(d => this.sceneEnvironment.manageDoors(d));
+    CONFIG.queries[`${modulePrefix}.advanceTime`] = gm(d => this.sceneEnvironment.advanceTime(d));
+    CONFIG.queries[`${modulePrefix}.drawRollTable`] = gm(d =>
+      this.sceneEnvironment.drawRollTable(d)
+    );
 
     // SECURITY: these handlers are reachable by any connected user through Foundry's
     // User#query, so only accept those calls from a GM. See query-guard.ts.
