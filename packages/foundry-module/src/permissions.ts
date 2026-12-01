@@ -91,6 +91,13 @@ export class PermissionManager {
       settingKey: 'allowWriteOperations',
       requiresGM: false,
     },
+    setDocumentImage: {
+      name: 'Set Document Image',
+      level: PERMISSION_LEVELS.LOW_RISK,
+      description: 'Point actor, token or item images at files already in Foundry data',
+      settingKey: 'allowWriteOperations',
+      requiresGM: false,
+    },
     bulkOperations: {
       name: 'Bulk Operations',
       level: PERMISSION_LEVELS.MEDIUM_RISK,

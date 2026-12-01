@@ -31,6 +31,7 @@ import { QuestCreationTools } from './tools/quest-creation.js';
 import { GameLoopTools } from './tools/game-loop.js';
 import { CombatTools } from './tools/combat.js';
 import { SceneEnvironmentTools } from './tools/scene-environment.js';
+import { ImageTools } from './tools/images.js';
 import { CampaignCodexTools } from './tools/campaign-codex.js';
 
 import { DiceRollTools } from './tools/dice-roll.js';
@@ -1220,6 +1221,7 @@ async function startBackend(): Promise<void> {
   });
   const combatTools = new CombatTools({ foundryClient, logger });
   const sceneEnvironmentTools = new SceneEnvironmentTools({ foundryClient, logger });
+  const imageTools = new ImageTools({ foundryClient, logger });
   const campaignCodexTools = new CampaignCodexTools({ foundryClient, logger });
 
   const chatTools = new ChatTools({ foundryClient, logger });
@@ -1457,6 +1459,7 @@ async function startBackend(): Promise<void> {
     ...gameLoopTools.getToolDefinitions(),
     ...combatTools.getToolDefinitions(),
     ...sceneEnvironmentTools.getToolDefinitions(),
+    ...imageTools.getToolDefinitions(),
     ...campaignCodexTools.getToolDefinitions(),
 
     ...chatTools.getToolDefinitions(),
@@ -1727,6 +1730,22 @@ async function startBackend(): Promise<void> {
 
                 case 'codex-shop-add-items':
                   result = await campaignCodexTools.handleCodexShopAddItems(args);
+                  break;
+
+                case 'create-scene-from-image':
+                  result = await imageTools.handleCreateSceneFromImage(args);
+                  break;
+
+                case 'set-actor-image':
+                  result = await imageTools.handleSetActorImage(args);
+                  break;
+
+                case 'add-journal-image':
+                  result = await imageTools.handleAddJournalImage(args);
+                  break;
+
+                case 'set-item-image':
+                  result = await imageTools.handleSetItemImage(args);
                   break;
 
                 case 'get-scene-environment':
