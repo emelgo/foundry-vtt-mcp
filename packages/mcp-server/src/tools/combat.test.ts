@@ -52,7 +52,7 @@ describe('request-player-rolls default visibility', () => {
     const tools = new DiceRollTools({ foundryClient: { query } as any, logger });
     expect(await tools.handleRequestPlayerRolls(base)).toMatch(/PUBLIC/);
     expect(query).not.toHaveBeenCalled();
-    expect(tools.getToolDefinitions()[0]!.inputSchema.required).toContain('isPublic');
+    expect(tools.getToolDefinitions()[0].inputSchema.required).toContain('isPublic');
   });
 
   it('uses the configured default when visibility is left out', async () => {
@@ -62,7 +62,7 @@ describe('request-player-rolls default visibility', () => {
       logger,
       defaultVisibility: 'private',
     });
-    expect(tools.getToolDefinitions()[0]!.inputSchema.required).toEqual([
+    expect(tools.getToolDefinitions()[0].inputSchema.required).toEqual([
       'rollType',
       'rollTarget',
       'targetPlayer',

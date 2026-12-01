@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameLoop, htmlToText, summarizeMessage, EVENT_BUFFER_SIZE } from './game-loop.js';
 
 function stubGame(extra: Record<string, any> = {}, allowWrite = true) {
-  const hooks: Record<string, Function[]> = {};
+  const hooks: Record<string, Array<(...args: any[]) => any>> = {};
   vi.stubGlobal('Hooks', {
-    on: vi.fn((name: string, fn: Function) => (hooks[name] ??= []).push(fn)),
+    on: vi.fn((name: string, fn: (...args: any[]) => any) => (hooks[name] ??= []).push(fn)),
     callAll: vi.fn(),
   });
   const users = Object.assign(
@@ -103,8 +103,8 @@ describe('GameLoop events', () => {
     loop.start(); // idempotent
     expect(hooks.createChatMessage).toHaveLength(1);
 
-    hooks.createChatMessage![0]!({ id: 'm1', content: 'Hola', speaker: {} });
-    hooks.updateCombat![0]!(
+    hooks.createChatMessage[0]({ id: 'm1', content: 'Hola', speaker: {} });
+    hooks.updateCombat[0](
       {
         id: 'c1',
         round: 2,
@@ -113,14 +113,14 @@ describe('GameLoop events', () => {
       },
       { turn: 0 }
     );
-    hooks.updateCombat![0]!({ id: 'c1' }, { flags: {} }); // not a turn change: ignored
-    hooks.updateToken![0]!(
+    hooks.updateCombat[0]({ id: 'c1' }, { flags: {} }); // not a turn change: ignored
+    hooks.updateToken[0](
       { id: 't1', name: 'Perrin', x: 100, y: 200, parent: { id: 's1' } },
       { x: 100 },
       {},
       'u-ana'
     );
-    hooks.updateToken![0]!({ id: 't2' }, { x: 5 }, {}, 'gm'); // the bridge's own move: ignored
+    hooks.updateToken[0]({ id: 't2' }, { x: 5 }, {}, 'gm'); // the bridge's own move: ignored
 
     const types = (loop as any).events.map((e: any) => e.type);
     expect(types).toEqual(['chat', 'combat-turn', 'token-move']);
@@ -194,7 +194,7 @@ describe('GameLoop events', () => {
     const r = await loop.getEvents({ afterSeq: 1, limit: 5 });
     expect(r.missed).toBe(true);
     expect(r.bufferStart).toBe(11);
-    expect(r.events[0]!.seq).toBe(11);
+    expect(r.events[0].seq).toBe(11);
   });
 });
 

@@ -207,7 +207,8 @@ export class GameLoopTools {
     const request = WaitForEventsSchema.parse(args ?? {});
     const waitMs =
       request.afterSeq === undefined ? 0 : capWaitMs(request.waitSeconds, this.queryTimeoutMs);
-    const { waitSeconds: _ignored, ...rest } = request;
+    const rest: Record<string, unknown> = { ...request };
+    delete rest.waitSeconds;
     return this.query('getEvents', { ...rest, waitMs });
   }
 
@@ -231,8 +232,8 @@ export class GameLoopTools {
   private async query(method: string, data: unknown): Promise<any> {
     try {
       const result = await this.foundryClient.query(`foundry-mcp-bridge.${method}`, data);
-      if (result && typeof result === 'object' && (result as any).error) {
-        throw new Error(String((result as any).error));
+      if (result && typeof result === 'object' && result.error) {
+        throw new Error(String(result.error));
       }
       return result;
     } catch (error) {
