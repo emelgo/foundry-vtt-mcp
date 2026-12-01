@@ -46,6 +46,20 @@ export function resolveTokenLevel(scene: any, level: unknown): string | undefine
   return scene.initialLevel?.id ?? scene.firstLevel?.id ?? undefined;
 }
 
+/** Pages a single create-journal call may create. */
+const MAX_JOURNAL_PAGES = 50;
+
+/**
+ * Markdown to HTML with the converter Foundry ships (showdown, with core's options), so a
+ * Markdown page created through the API renders like one written in the editor.
+ */
+export function markdownToHTML(markdown: string): string {
+  const sd: any = (globalThis as any).showdown;
+  if (!sd?.Converter) return markdown;
+  const options = (globalThis as any).CONST?.SHOWDOWN_OPTIONS ?? {};
+  return new sd.Converter(options).makeHtml(markdown);
+}
+
 /** Whether this client has a drawn canvas (false with core "noCanvas" or before it is ready). */
 function canvasReady(): boolean {
   const c: any = (globalThis as any).canvas;
@@ -4420,6 +4434,112 @@ export class FoundryDataAccess {
       this.auditLog(
         'createJournalEntry',
         request,
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Create a plain journal entry (not a quest): optional folder, any number of text pages in
+   * HTML or Markdown, and a default visibility for players. Markdown is converted to HTML
+   * here with Foundry's own converter, because Foundry only converts it in the page editor;
+   * a page created with Markdown alone would render empty.
+   */
+  async createJournal(request: {
+    name: string;
+    pages?: Array<{ name?: string; content: string; format?: 'html' | 'markdown' }>;
+    folder?: string | null;
+    ownership?: 'none' | 'limited' | 'observer' | 'owner';
+  }): Promise<{
+    id: string;
+    name: string;
+    folder: string | null;
+    ownership: string;
+    pages: Array<{ id: string; name: string; format: string }>;
+  }> {
+    this.validateFoundryState();
+
+    const permissionCheck = permissionManager.checkWritePermission('createJournal');
+    if (!permissionCheck.allowed) {
+      throw new Error(`${ERROR_MESSAGES.ACCESS_DENIED}: ${permissionCheck.reason}`);
+    }
+    permissionManager.auditPermissionCheck('createJournal', permissionCheck, request);
+
+    const name = typeof request.name === 'string' ? request.name.trim() : '';
+    if (!name) throw new Error('name is required');
+    const inputPages = request.pages ?? [];
+    if (!Array.isArray(inputPages)) throw new Error('pages must be an array');
+    if (inputPages.length > MAX_JOURNAL_PAGES) {
+      throw new Error(`At most ${MAX_JOURNAL_PAGES} pages per journal`);
+    }
+
+    const LEVELS: any = (CONST as any).DOCUMENT_OWNERSHIP_LEVELS ?? {};
+    const ownershipKey = request.ownership ?? 'none';
+    const ownershipLevel = (
+      {
+        none: LEVELS.NONE,
+        limited: LEVELS.LIMITED,
+        observer: LEVELS.OBSERVER,
+        owner: LEVELS.OWNER,
+      } as Record<string, number | undefined>
+    )[ownershipKey];
+    if (ownershipLevel === undefined) throw new Error(`Unknown ownership: ${ownershipKey}`);
+
+    const FORMATS: any = (CONST as any).JOURNAL_ENTRY_PAGE_FORMATS ?? { HTML: 1, MARKDOWN: 2 };
+    const pages = inputPages.map((page, i) => {
+      if (!page || typeof page.content !== 'string') {
+        throw new Error(`pages[${i}].content is required and must be a string`);
+      }
+      const pageName = (typeof page.name === 'string' && page.name.trim()) || `${name} ${i + 1}`;
+      if (page.format === 'markdown') {
+        return {
+          type: 'text',
+          name: pageName,
+          text: {
+            format: FORMATS.MARKDOWN,
+            markdown: page.content,
+            content: markdownToHTML(page.content),
+          },
+        };
+      }
+      return {
+        type: 'text',
+        name: pageName,
+        text: { format: FORMATS.HTML, content: page.content },
+      };
+    });
+
+    const folderName = typeof request.folder === 'string' ? request.folder.trim() : '';
+    const folderId = folderName ? await this.getOrCreateFolder(folderName, 'JournalEntry') : null;
+
+    try {
+      const journal: any = await JournalEntry.create({
+        name,
+        pages,
+        ownership: { default: ownershipLevel },
+        ...(folderId ? { folder: folderId } : {}),
+      } as any);
+      if (!journal) throw new Error('Foundry did not create the journal');
+
+      const result = {
+        id: journal.id,
+        name: journal.name,
+        folder: folderId ? folderName : null,
+        ownership: ownershipKey,
+        pages: (journal.pages?.contents ?? []).map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          format: p.text?.format === FORMATS.MARKDOWN ? 'markdown' : 'html',
+        })),
+      };
+      this.auditLog('createJournal', { name, pageCount: pages.length }, 'success');
+      return result;
+    } catch (error) {
+      this.auditLog(
+        'createJournal',
+        { name },
         'failure',
         error instanceof Error ? error.message : 'Unknown error'
       );

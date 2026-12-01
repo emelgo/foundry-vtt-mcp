@@ -42,6 +42,13 @@ export class PermissionManager {
       settingKey: 'allowWriteOperations',
       requiresGM: false,
     },
+    createJournal: {
+      name: 'Create Journal',
+      level: PERMISSION_LEVELS.LOW_RISK,
+      description: 'Create journal entries with text pages',
+      settingKey: 'allowWriteOperations',
+      requiresGM: false,
+    },
     createChatMessage: {
       name: 'Create Chat Message',
       level: PERMISSION_LEVELS.LOW_RISK,

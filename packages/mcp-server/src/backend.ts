@@ -1685,6 +1685,11 @@ async function startBackend(): Promise<void> {
 
                   break;
 
+                case 'create-journal':
+                  result = await questCreationTools.handleCreateJournal(args);
+
+                  break;
+
                 case 'list-journals':
                   result = await questCreationTools.handleListJournals(args);
 
