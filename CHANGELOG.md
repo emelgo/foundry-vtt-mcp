@@ -6,6 +6,12 @@
 
 - **Windows installer build** (#134) — the bundled Node.js is now unpacked with Windows' built-in `tar`, after a GitHub runner image update broke `Expand-Archive` under Windows PowerShell 5.1
 
+## Unreleased (emelgo fork)
+
+### Changes
+
+- **`run-macro` only runs macros created by a GM, and only by id** — it takes the macro id (or `Macro.<id>` uuid) from `list-macros`; a name is refused with the matching id. A macro made by a player, or by a deleted user, never runs with the bridge's GM authority. `list-macros` now shows each macro's author and `runnable`, and its search also matches an exact id.
+
 ## v0.8.6-emelgo.2 (2026-12-01) — emelgo fork
 
 Game loop, combat, scene and Campaign Codex tools for an AI GM (63 → 71 tools in total).
