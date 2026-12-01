@@ -76,6 +76,9 @@ class FoundryMCPBridge {
 
       console.log(`[${MODULE_ID}] Foundry ready, checking bridge status...`);
 
+      // Start buffering table events (chat, combat turns, player moves) for wait-for-events
+      this.queryHandlers?.gameLoop?.start();
+
       // Connection control now handled through settings menu
 
       // Validate settings

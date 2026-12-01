@@ -28,6 +28,7 @@ import { ActorManagementTools } from './tools/actor-management.js';
 import { EffectManagementTools } from './tools/effect-management.js';
 
 import { QuestCreationTools } from './tools/quest-creation.js';
+import { GameLoopTools } from './tools/game-loop.js';
 
 import { DiceRollTools } from './tools/dice-roll.js';
 
@@ -1209,6 +1210,11 @@ async function startBackend(): Promise<void> {
   });
 
   const questCreationTools = new QuestCreationTools({ foundryClient, logger });
+  const gameLoopTools = new GameLoopTools({
+    foundryClient,
+    logger,
+    queryTimeoutMs: config.foundry.queryTimeout ?? 10000,
+  });
 
   const chatTools = new ChatTools({ foundryClient, logger });
 
@@ -1438,6 +1444,7 @@ async function startBackend(): Promise<void> {
     ...dnd5eFeaturesFromCompendiumTools.getToolDefinitions(),
 
     ...questCreationTools.getToolDefinitions(),
+    ...gameLoopTools.getToolDefinitions(),
 
     ...chatTools.getToolDefinitions(),
 
@@ -1683,6 +1690,30 @@ async function startBackend(): Promise<void> {
                 case 'replace-journal-page':
                   result = await questCreationTools.handleReplaceJournalPage(args);
 
+                  break;
+
+                case 'get-chat-log':
+                  result = await gameLoopTools.handleGetChatLog(args);
+                  break;
+
+                case 'wait-for-events':
+                  result = await gameLoopTools.handleWaitForEvents(args);
+                  break;
+
+                case 'roll-dice':
+                  result = await gameLoopTools.handleRollDice(args);
+                  break;
+
+                case 'show-to-players':
+                  result = await gameLoopTools.handleShowToPlayers(args);
+                  break;
+
+                case 'list-macros':
+                  result = await gameLoopTools.handleListMacros(args);
+                  break;
+
+                case 'run-macro':
+                  result = await gameLoopTools.handleRunMacro(args);
                   break;
 
                 case 'create-journal':
