@@ -29,6 +29,7 @@ import { EffectManagementTools } from './tools/effect-management.js';
 
 import { QuestCreationTools } from './tools/quest-creation.js';
 import { GameLoopTools } from './tools/game-loop.js';
+import { CombatTools } from './tools/combat.js';
 
 import { DiceRollTools } from './tools/dice-roll.js';
 
@@ -1215,10 +1216,15 @@ async function startBackend(): Promise<void> {
     logger,
     queryTimeoutMs: config.foundry.queryTimeout ?? 10000,
   });
+  const combatTools = new CombatTools({ foundryClient, logger });
 
   const chatTools = new ChatTools({ foundryClient, logger });
 
-  const diceRollTools = new DiceRollTools({ foundryClient, logger });
+  const diceRollTools = new DiceRollTools({
+    foundryClient,
+    logger,
+    defaultVisibility: config.foundry.defaultRollVisibility,
+  });
 
   const campaignManagementTools = new CampaignManagementTools(foundryClient, logger);
 
@@ -1445,6 +1451,7 @@ async function startBackend(): Promise<void> {
 
     ...questCreationTools.getToolDefinitions(),
     ...gameLoopTools.getToolDefinitions(),
+    ...combatTools.getToolDefinitions(),
 
     ...chatTools.getToolDefinitions(),
 
@@ -1690,6 +1697,18 @@ async function startBackend(): Promise<void> {
                 case 'replace-journal-page':
                   result = await questCreationTools.handleReplaceJournalPage(args);
 
+                  break;
+
+                case 'get-combat-state':
+                  result = await combatTools.handleGetCombatState(args);
+                  break;
+
+                case 'manage-combat':
+                  result = await combatTools.handleManageCombat(args);
+                  break;
+
+                case 'apply-damage':
+                  result = await combatTools.handleApplyDamage(args);
                   break;
 
                 case 'get-chat-log':

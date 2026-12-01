@@ -5,19 +5,24 @@ import { Logger } from '../logger.js';
 interface DiceRollToolsOptions {
   foundryClient: FoundryClient;
   logger: Logger;
+  /** FOUNDRY_DEFAULT_ROLL_VISIBILITY: 'ask' keeps the original ask-the-user workflow. */
+  defaultVisibility?: 'public' | 'private' | 'ask';
 }
 
 export class DiceRollTools {
   private foundryClient: FoundryClient;
   private logger: Logger;
+  private defaultVisibility: 'public' | 'private' | 'ask';
 
   constructor(options: DiceRollToolsOptions) {
     this.foundryClient = options.foundryClient;
     this.logger = options.logger;
+    this.defaultVisibility = options.defaultVisibility ?? 'ask';
   }
 
   getToolDefinitions() {
-    return [
+    const hasDefault = this.defaultVisibility !== 'ask';
+    const definitions = [
       {
         name: 'request-player-rolls',
         description:
@@ -72,6 +77,17 @@ export class DiceRollTools {
         },
       },
     ];
+    if (hasDefault) {
+      // Running unattended: visibility has a configured default, so it is optional.
+      const def: any = definitions[0];
+      def.description =
+        'Request dice rolls from players with interactive buttons in the Foundry chat that players ' +
+        `can click. Rolls are ${this.defaultVisibility.toUpperCase()} by default (configured on the ` +
+        'server); pass isPublic to override for one roll. Supports character-to-player resolution ' +
+        'and GM fallback.';
+      def.inputSchema.required = ['rollType', 'rollTarget', 'targetPlayer'];
+    }
+    return definitions;
   }
 
   async handleRequestPlayerRolls(args: any) {
@@ -86,6 +102,17 @@ export class DiceRollTools {
     });
 
     try {
+      // An unattended GM has nobody to ask: with FOUNDRY_DEFAULT_ROLL_VISIBILITY set to
+      // public or private, a call that leaves the visibility out uses that default.
+      const defaultVisibility = this.defaultVisibility;
+      if (
+        defaultVisibility !== 'ask' &&
+        args &&
+        typeof args === 'object' &&
+        typeof args.isPublic !== 'boolean'
+      ) {
+        args = { ...args, isPublic: defaultVisibility === 'public', userConfirmedVisibility: true };
+      }
       const params = schema.parse(args);
 
       // Validation should be handled by schema, but add extra safety checks

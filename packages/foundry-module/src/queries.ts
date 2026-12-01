@@ -3,15 +3,18 @@ import { FoundryDataAccess } from './data-access.js';
 import { ComfyUIManager } from './comfyui-manager.js';
 import { guardQueryHandler } from './query-guard.js';
 import { GameLoop } from './game-loop.js';
+import { CombatTools } from './combat.js';
 
 export class QueryHandlers {
   public dataAccess: FoundryDataAccess;
   public gameLoop: GameLoop;
+  public combat: CombatTools;
   private comfyuiManager: ComfyUIManager;
 
   constructor() {
     this.dataAccess = new FoundryDataAccess();
     this.gameLoop = new GameLoop();
+    this.combat = new CombatTools();
     this.comfyuiManager = new ComfyUIManager();
   }
 
@@ -186,6 +189,9 @@ export class QueryHandlers {
     CONFIG.queries[`${modulePrefix}.showToPlayers`] = gm(d => this.gameLoop.showToPlayers(d));
     CONFIG.queries[`${modulePrefix}.listMacros`] = gm(d => this.gameLoop.listMacros(d));
     CONFIG.queries[`${modulePrefix}.runMacro`] = gm(d => this.gameLoop.runMacro(d));
+    CONFIG.queries[`${modulePrefix}.getCombatState`] = gm(d => this.combat.getCombatState(d));
+    CONFIG.queries[`${modulePrefix}.manageCombat`] = gm(d => this.combat.manageCombat(d));
+    CONFIG.queries[`${modulePrefix}.applyDamage`] = gm(d => this.combat.applyDamage(d));
 
     // SECURITY: these handlers are reachable by any connected user through Foundry's
     // User#query, so only accept those calls from a GM. See query-guard.ts.

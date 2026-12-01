@@ -17,6 +17,7 @@ const ConfigSchema = z.object({
     reconnectDelay: z.number().min(100).max(30000).default(1000),
     connectionTimeout: z.number().min(1000).max(60000).default(10000),
     queryTimeout: z.number().min(1000).max(600000).default(10000),
+    defaultRollVisibility: z.enum(['public', 'private', 'ask']).default('ask'),
     connectionType: z.enum(['websocket', 'webrtc', 'auto']).default('auto'),
     protocol: z.enum(['ws', 'wss']).default('ws'), // Legacy, used only for WebSocket mode
     remoteMode: z.boolean().default(false),
@@ -68,6 +69,10 @@ const rawConfig = {
     reconnectDelay: parseInt(process.env.FOUNDRY_RECONNECT_DELAY || '1000', 10),
     connectionTimeout: parseInt(process.env.FOUNDRY_CONNECTION_TIMEOUT || '10000', 10),
     queryTimeout: parseInt(process.env.FOUNDRY_QUERY_TIMEOUT || '10000', 10),
+    defaultRollVisibility: (process.env.FOUNDRY_DEFAULT_ROLL_VISIBILITY || 'ask') as
+      | 'public'
+      | 'private'
+      | 'ask',
     connectionType: (process.env.FOUNDRY_CONNECTION_TYPE || 'auto') as
       | 'websocket'
       | 'webrtc'
