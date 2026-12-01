@@ -6,6 +6,17 @@
 
 - **Windows installer build** (#134) — the bundled Node.js is now unpacked with Windows' built-in `tar`, after a GitHub runner image update broke `Expand-Archive` under Windows PowerShell 5.1
 
+## Unreleased (emelgo fork)
+
+### New Features
+
+- **Game loop tools**, for an AI GM that runs the session and not only prepares it:
+  - **`get-chat-log`** — recent chat as plain text, oldest first, with whispers and each roll's formula, total and dice; `sinceId` reads only newer messages.
+  - **`wait-for-events`** — waits until something happens at the table (chat and rolls, combat start/turn/end, a player moving a token, a player connecting) and returns it at once; otherwise returns empty after the wait, which is capped below the server's query timeout. Events are buffered on the GM client.
+  - **`roll-dice`** — GM rolls with any Foundry formula, public, GM-only, blind or self (`messageMode` on v14, `rollMode` on v13), with an optional speaker name.
+  - **`show-to-players`** — show an image, a journal or one journal page to everyone or to chosen players.
+  - **`list-macros`** / **`run-macro`** — run existing world macros with arguments; never runs code sent by the caller.
+
 ## v0.8.6-emelgo.1 (2026-12-01) — emelgo fork
 
 First release of the `emelgo/foundry-vtt-mcp` fork, based on upstream v0.8.6 (commit `004e715`). Built for an unattended GM browser with the game canvas disabled.
