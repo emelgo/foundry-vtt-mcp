@@ -12,6 +12,30 @@ const HTML_ESCAPES: Record<string, string> = {
   "'": '&#x27;',
 };
 
+/**
+ * searchCompendium waits at most this long for cold pack indexes, staying under the MCP
+ * server's default 10 s query timeout; packs not ready are skipped and reported.
+ */
+const SEARCH_INDEX_BUDGET_MS = 7000;
+/** Pack indexes loaded at the same time during a search. */
+const SEARCH_INDEX_CONCURRENCY = 4;
+
+/**
+ * The scene the bridge works on. game.scenes.current is the scene drawn on this client's
+ * canvas, which does not exist when the canvas is disabled (core "noCanvas", the fast way to
+ * run an unattended GM browser without a GPU); fall back to the viewed, then the active scene.
+ */
+export function currentScene(): any {
+  const scenes: any = (globalThis as any).game?.scenes;
+  return scenes?.current ?? scenes?.viewed ?? scenes?.active ?? null;
+}
+
+/** Whether this client has a drawn canvas (false with core "noCanvas" or before it is ready). */
+function canvasReady(): boolean {
+  const c: any = (globalThis as any).canvas;
+  return !!(c?.ready && c?.hud);
+}
+
 /** Escape text so it renders as written when Foundry inserts it as HTML. */
 function escapeHTML(text: string): string {
   return text.replace(/[&<>"']/g, c => HTML_ESCAPES[c]);
@@ -2826,6 +2850,82 @@ export class FoundryDataAccess {
   /**
    * Search compendium packs for items matching query with optional filters
    */
+  /** Packs a search skipped because their index was still loading (see searchCompendium). */
+  public lastSearchSkippedPacks: string[] = [];
+
+  /**
+   * Load the search index (name, img, type) of several packs at once, waiting at most
+   * budgetMs. Foundry caches an index once loaded, so warm packs return immediately.
+   * Packs not ready by the deadline are returned in `pending`; their loads are not
+   * cancelled, so a retry finds them cached.
+   */
+  async loadPackIndexes(
+    packs: any[],
+    budgetMs: number,
+    concurrency = SEARCH_INDEX_CONCURRENCY
+  ): Promise<{ indexes: Map<string, any>; pending: any[] }> {
+    const indexes = new Map<string, any>();
+    const queue = [...packs];
+
+    const loadOne = async (pack: any): Promise<void> => {
+      let packIndex: any;
+      try {
+        // In Foundry v13+ getIndex() returns the index Collection; use the return value
+        // so we don't depend on pack.indexed state.
+        packIndex = await pack.getIndex({ fields: ['name', 'img', 'type'] });
+      } catch {
+        // Fallback: older Foundry API without fields option
+        packIndex = await pack.getIndex();
+      }
+      const source = packIndex && typeof packIndex.values === 'function' ? packIndex : pack.index;
+      if (source) indexes.set(pack.metadata.id, source);
+    };
+
+    const worker = async (): Promise<void> => {
+      for (let pack = queue.shift(); pack; pack = queue.shift()) {
+        try {
+          await loadOne(pack);
+        } catch (error) {
+          console.warn(`[${this.moduleId}] Failed to load index of ${pack.metadata?.id}:`, error);
+          indexes.set(pack.metadata.id, null);
+        }
+      }
+    };
+
+    const workers = Array.from({ length: Math.max(1, Math.min(concurrency, packs.length)) }, () =>
+      worker()
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(workers),
+      new Promise<void>(resolve => {
+        timer = setTimeout(resolve, budgetMs);
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+
+    // Stop handing out new packs; loads already started finish in the background.
+    // A pack is pending if it never started, is still loading, or failed (stored as null).
+    queue.splice(0);
+    const pending = packs.filter(pack => !indexes.get(pack.metadata.id));
+    for (const [id, index] of indexes) {
+      if (!index) indexes.delete(id);
+    }
+    return { indexes, pending };
+  }
+
+  /**
+   * Load every searchable pack index in the background (low concurrency), so the first
+   * search after the world loads does not pay for cold indexes. Safe to call repeatedly.
+   */
+  async warmCompendiumIndexes(): Promise<{ loaded: number; total: number }> {
+    const packs = Array.from(game.packs.values()).filter(
+      (pack: any) => pack.metadata.type !== 'Scene'
+    );
+    const { indexes } = await this.loadPackIndexes(packs, Number.POSITIVE_INFINITY, 2);
+    return { loaded: indexes.size, total: packs.length };
+  }
+
   async searchCompendium(
     query: string,
     packType?: string,
@@ -2920,18 +3020,16 @@ export class FoundryDataAccess {
       return pack.metadata.type !== 'Scene'; // Exclude scene packs for safety
     });
 
+    // Indexes load in parallel within a time budget, so a cold search on a slow server
+    // answers with what is ready instead of timing out. Packs still loading keep loading in
+    // the background (warming Foundry's cache) and are reported in lastSearchSkippedPacks.
+    const { indexes, pending } = await this.loadPackIndexes(packs, SEARCH_INDEX_BUDGET_MS);
+    this.lastSearchSkippedPacks = pending.map((pack: any) => pack.metadata.id);
+
     for (const pack of packs) {
       try {
-        // Ensure pack index is loaded.
-        // In Foundry v13 getIndex() returns the index Collection; always call it
-        // and use the return value so we don't depend on pack.indexed state.
-        let packIndex: any;
-        try {
-          packIndex = await (pack as any).getIndex({ fields: ['name', 'img', 'type'] });
-        } catch {
-          // Fallback: older Foundry API without fields option
-          packIndex = await (pack as any).getIndex();
-        }
+        const packIndex: any = indexes.get(pack.metadata.id);
+        if (!packIndex) continue;
 
         // Use the returned index if available, otherwise fall back to pack.index
         const indexSource =
@@ -3887,7 +3985,7 @@ export class FoundryDataAccess {
    * Get active scene information
    */
   async getActiveScene(): Promise<SceneInfo> {
-    const scene = (game.scenes as any).current;
+    const scene = currentScene();
     if (!scene) {
       throw new Error(ERROR_MESSAGES.SCENE_NOT_FOUND);
     }
@@ -4321,16 +4419,32 @@ export class FoundryDataAccess {
       id: string;
       name: string;
       type: string;
+      folder: string | null;
+      modules: string[];
       pageCount: number;
       pages: Array<{ id: string; name: string; type: string }>;
     }>
   > {
     this.validateFoundryState();
 
+    // Folder path ("Campaign/NPCs") and the modules that flag the entry (e.g. campaign-codex),
+    // so callers can tell their own journals from ones other modules create for themselves.
+    const folderPath = (folder: any): string | null => {
+      if (!folder) return null;
+      const ancestors: any[] = Array.isArray(folder.ancestors) ? folder.ancestors : [];
+      return [...ancestors]
+        .reverse()
+        .map((f: any) => f?.name ?? '')
+        .concat(folder.name ?? '')
+        .join('/');
+    };
+
     return game.journal.map((journal: any) => ({
       id: journal.id || '',
       name: journal.name || '',
       type: 'JournalEntry',
+      folder: folderPath(journal.folder),
+      modules: Object.keys(journal.flags ?? {}).filter(key => key !== 'core'),
       pageCount: journal.pages?.size || 0,
       pages:
         journal.pages?.map((page: any) => ({
@@ -5744,7 +5858,7 @@ export class FoundryDataAccess {
     // Audit the permission check
     permissionManager.auditPermissionCheck('modifyScene', permissionCheck, placement);
 
-    const scene = (game.scenes as any).current;
+    const scene = currentScene();
     if (!scene) {
       throw new Error('No active scene found');
     }
@@ -7506,6 +7620,7 @@ export class FoundryDataAccess {
     language?: string;
     chatLog?: boolean;
     whisperTo?: string[];
+    alias?: string;
   }): Promise<any> {
     this.validateFoundryState();
 
@@ -7525,7 +7640,7 @@ export class FoundryDataAccess {
     let token: any = null;
     let actor: any = null;
     if (data.tokenId) {
-      token = (canvas as any)?.scene?.tokens?.get(data.tokenId) ?? null;
+      token = currentScene()?.tokens?.get(data.tokenId) ?? null;
       if (!token) {
         throw new Error(`Token not found on the current scene: ${data.tokenId}`);
       }
@@ -7536,8 +7651,10 @@ export class FoundryDataAccess {
         throw new Error(`Actor not found: ${data.actorIdentifier}`);
       }
       [token] = (actor.getActiveTokens(false, false) as any[]) || [];
+    } else if (typeof data.alias === 'string' && data.alias.trim()) {
+      return this.createNarrationMessage(content, data.alias.trim(), data.whisperTo);
     } else {
-      throw new Error('Either actorIdentifier or tokenId is required');
+      throw new Error('Either actorIdentifier, tokenId or alias is required');
     }
 
     // Two shapes of the same token are needed below and they are not interchangeable:
@@ -7553,7 +7670,10 @@ export class FoundryDataAccess {
 
     const whisperIds = data.whisperTo?.length ? this.resolveWhisperTargets(data.whisperTo) : [];
     // A whisper has to be a real message; a bubble would show the line to the whole table.
-    const useChatLog = !!data.chatLog || whisperIds.length > 0;
+    // Without a drawn canvas there is no bubble HUD to broadcast from, so the line goes to
+    // the chat log instead (it still names the speaker).
+    const noCanvas = !canvasReady();
+    const useChatLog = !!data.chatLog || whisperIds.length > 0 || noCanvas;
 
     if (!useChatLog) {
       if (!token) {
@@ -7620,6 +7740,44 @@ export class FoundryDataAccess {
       id: chatMessage?.id,
       speakerName: messageData.speaker?.alias || actor?.name,
       polyglotApplied: applyPolyglot,
+      delivery: whisperIds.length > 0 ? 'whisper' : 'chatLog',
+      ...(whisperIds.length > 0 ? { whisperedTo: whisperIds.length } : {}),
+      ...(noCanvas && !data.chatLog && whisperIds.length === 0
+        ? {
+            note: 'The GM client has no canvas, so the line went to the chat log instead of a bubble.',
+          }
+        : {}),
+    };
+  }
+
+  /**
+   * Narration: a chat-log line with a free speaker name and no actor behind it (the GM as
+   * narrator, an off-screen voice, a sign on the wall). There is no token to anchor a bubble
+   * to, so it is always a chat-log message. The speaker is built by hand rather than through
+   * ChatMessage.getSpeaker(), which would fall back to the posting user's assigned character.
+   */
+  private async createNarrationMessage(
+    content: string,
+    alias: string,
+    whisperTo?: string[]
+  ): Promise<any> {
+    const whisperIds = whisperTo?.length ? this.resolveWhisperTargets(whisperTo) : [];
+    const messageData: Record<string, any> = {
+      content,
+      speaker: { scene: null, actor: null, token: null, alias: escapeHTML(alias) },
+      style: (CONST as any).CHAT_MESSAGE_STYLES?.IC ?? (CONST as any).CHAT_MESSAGE_TYPES?.IC,
+    };
+    if (whisperIds.length > 0) {
+      messageData.whisper = whisperIds;
+    }
+
+    const chatMessage = await ChatMessage.create(messageData);
+
+    return {
+      success: true,
+      id: chatMessage?.id,
+      speakerName: alias,
+      polyglotApplied: false,
       delivery: whisperIds.length > 0 ? 'whisper' : 'chatLog',
       ...(whisperIds.length > 0 ? { whisperedTo: whisperIds.length } : {}),
     };
@@ -8489,7 +8647,7 @@ export class FoundryDataAccess {
     }
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }
@@ -8546,7 +8704,7 @@ export class FoundryDataAccess {
     }
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }
@@ -8601,7 +8759,7 @@ export class FoundryDataAccess {
     }
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }
@@ -8655,7 +8813,7 @@ export class FoundryDataAccess {
     this.validateFoundryState();
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }
@@ -8719,7 +8877,7 @@ export class FoundryDataAccess {
     }
 
     try {
-      const scene = (game.scenes as any).current;
+      const scene = currentScene();
       if (!scene) {
         throw new Error('No active scene found');
       }

@@ -402,11 +402,16 @@ export class CompendiumTools {
     });
 
     try {
-      const results = await this.foundryClient.query('foundry-mcp-bridge.searchCompendium', {
+      const response = await this.foundryClient.query('foundry-mcp-bridge.searchCompendium', {
         query,
         packType,
         filters,
+        includeMeta: true,
       });
+      // Older bridge modules return a bare array; newer ones add the packs skipped because
+      // their index was still loading.
+      const results: any[] = Array.isArray(response) ? response : (response?.results ?? []);
+      const skippedPacks: string[] = Array.isArray(response) ? [] : (response?.skippedPacks ?? []);
 
       // Limit results
       const limitedResults = results.slice(0, limit);
@@ -426,6 +431,14 @@ export class CompendiumTools {
         totalFound: results.length,
         showing: limitedResults.length,
         hasMore: results.length > limit,
+        ...(skippedPacks.length > 0
+          ? {
+              skippedPacks,
+              note:
+                `${skippedPacks.length} compendium index(es) were still loading and were not ` +
+                'searched. Retry in a few seconds, or pass packType to narrow the search.',
+            }
+          : {}),
       };
     } catch (error) {
       this.logger.error('Failed to search compendium', error);

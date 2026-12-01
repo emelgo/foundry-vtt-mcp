@@ -127,6 +127,26 @@ describe('handleCreateChatMessage', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it('forwards narration with only an alias as the speaker', async () => {
+    const { tools, query } = makeTools();
+    await tools.handleCreateChatMessage({ alias: 'Narrador', content: 'Cae la noche.' });
+    expect(query).toHaveBeenCalledWith('foundry-mcp-bridge.createChatMessage', {
+      alias: 'Narrador',
+      content: 'Cae la noche.',
+    });
+  });
+
+  it('rejects a blank alias as no speaker', async () => {
+    const { tools, query } = makeTools();
+    await expect(tools.handleCreateChatMessage({ alias: '   ', content: 'x' })).rejects.toThrow();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('advertises the alias field for narration', () => {
+    const props = definition().inputSchema.properties as Record<string, any>;
+    expect(props.alias.description).toMatch(/narrat/i);
+  });
+
   it('rejects empty content', async () => {
     const { tools, query } = makeTools();
     await expect(

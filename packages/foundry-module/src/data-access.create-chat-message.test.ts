@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FoundryDataAccess } from './data-access.js';
 
-function setupFoundry(options: { polyglot?: boolean; allowWriteOperations?: boolean } = {}) {
+function setupFoundry(
+  options: { polyglot?: boolean; allowWriteOperations?: boolean; noCanvas?: boolean } = {}
+) {
   const scene: any = { id: 'scene-1', tokens: new Map() };
 
   // A placeable Token and its TokenDocument are different objects: only the
@@ -40,7 +42,10 @@ function setupFoundry(options: { polyglot?: boolean; allowWriteOperations?: bool
     world: { id: 'world-1' },
     user: { id: 'gm', name: 'Gamemaster' },
     actors,
-    scenes: [scene],
+    scenes: Object.assign([scene], {
+      current: options.noCanvas ? undefined : scene,
+      active: scene,
+    }),
     // Foundry refuses a duplicate user name, but compares names case-sensitively
     // (User._preCreateOperation, v14), so "Taco" and "TaCo" can both exist.
     users: [
@@ -58,7 +63,10 @@ function setupFoundry(options: { polyglot?: boolean; allowWriteOperations?: bool
       get: (id: string) => (id === 'polyglot' && options.polyglot ? { active: true } : undefined),
     },
   });
-  vi.stubGlobal('canvas', { scene, hud: { bubbles: { broadcast } } });
+  vi.stubGlobal(
+    'canvas',
+    options.noCanvas ? { ready: false } : { ready: true, scene, hud: { bubbles: { broadcast } } }
+  );
   vi.stubGlobal('ChatMessage', { create, getSpeaker });
   vi.stubGlobal('CONST', { CHAT_MESSAGE_STYLES: { IC: 2 } });
 
@@ -372,6 +380,102 @@ describe('FoundryDataAccess.createChatMessage', () => {
       await dataAccess.createChatMessage({ actorIdentifier: 'Wenet', content: 'Sit down.' });
 
       expect(broadcast).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('narration (alias, no actor)', () => {
+    it('posts a chat-log line under the alias, with no actor, token or bubble', async () => {
+      const { dataAccess, create, getSpeaker, broadcast } = setupFoundry();
+
+      const result = await dataAccess.createChatMessage({
+        alias: 'Narrador',
+        content: 'La puerta cruje.',
+      });
+
+      expect(broadcast).not.toHaveBeenCalled();
+      expect(getSpeaker).not.toHaveBeenCalled();
+      expect(create).toHaveBeenCalledOnce();
+      const [data] = create.mock.calls[0];
+      expect(data.speaker).toEqual({ scene: null, actor: null, token: null, alias: 'Narrador' });
+      expect(data.content).toBe('La puerta cruje.');
+      expect(data.whisper).toBeUndefined();
+      expect(result).toMatchObject({ success: true, delivery: 'chatLog', speakerName: 'Narrador' });
+    });
+
+    it('whispers narration to the resolved player', async () => {
+      const { dataAccess, create } = setupFoundry();
+
+      const result = await dataAccess.createChatMessage({
+        alias: 'Narrador',
+        content: 'Solo tú lo oyes.',
+        whisperTo: ['Alice'],
+      });
+
+      expect(create.mock.calls[0][0].whisper).toEqual(['user-alice']);
+      expect(result).toMatchObject({ delivery: 'whisper', whisperedTo: 1 });
+    });
+
+    it('escapes HTML in the alias and the content', async () => {
+      const { dataAccess, create } = setupFoundry();
+
+      await dataAccess.createChatMessage({ alias: '<b>Voz</b>', content: '<i>eco</i>' });
+
+      const [data] = create.mock.calls[0];
+      expect(data.speaker.alias).not.toContain('<b>');
+      expect(data.content).not.toContain('<i>');
+    });
+
+    it('prefers the actor when both an actor and an alias are given', async () => {
+      const { dataAccess, broadcast } = setupFoundry();
+
+      await dataAccess.createChatMessage({
+        actorIdentifier: 'Wenet',
+        alias: 'Narrador',
+        content: 'Hola.',
+      });
+
+      expect(broadcast).toHaveBeenCalledOnce();
+    });
+
+    it('refuses narration when write operations are disabled', async () => {
+      const { dataAccess, create } = setupFoundry({ allowWriteOperations: false });
+
+      await expect(
+        dataAccess.createChatMessage({ alias: 'Narrador', content: 'Nada.' })
+      ).rejects.toThrow(/disabled/);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('still refuses a line with no speaker at all', async () => {
+      const { dataAccess } = setupFoundry();
+
+      await expect(dataAccess.createChatMessage({ content: 'Nadie habla.' })).rejects.toThrow(
+        /actorIdentifier, tokenId or alias/
+      );
+    });
+  });
+
+  describe('without a canvas (core noCanvas)', () => {
+    it('delivers a bubble request to the chat log instead, and says so', async () => {
+      const { dataAccess, create, broadcast } = setupFoundry({ noCanvas: true });
+
+      const result = await dataAccess.createChatMessage({
+        actorIdentifier: 'Wenet',
+        content: 'Hola.',
+      });
+
+      expect(broadcast).not.toHaveBeenCalled();
+      expect(create).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({ delivery: 'chatLog' });
+      expect(result.note).toMatch(/no canvas/i);
+    });
+
+    it('still finds a token by id on the active scene', async () => {
+      const { dataAccess, create } = setupFoundry({ noCanvas: true });
+
+      await dataAccess.createChatMessage({ tokenId: 'tok-1', content: 'Aquí.' });
+
+      expect(create.mock.calls[0][0].speaker).toMatchObject({ token: 'tok-1', scene: 'scene-1' });
     });
   });
 });
