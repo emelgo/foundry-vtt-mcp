@@ -16,6 +16,11 @@
   - **`roll-dice`** — GM rolls with any Foundry formula, public, GM-only, blind or self (`messageMode` on v14, `rollMode` on v13), with an optional speaker name.
   - **`show-to-players`** — show an image, a journal or one journal page to everyone or to chosen players.
   - **`list-macros`** / **`run-macro`** — run existing world macros with arguments; never runs code sent by the caller.
+- **Combat tools**:
+  - **`get-combat-state`** — turn order, round, whose turn, initiative, HP, AC, conditions, NPC/hidden/defeated.
+  - **`manage-combat`** — create (given tokens or the whole scene), add/remove, roll initiative (all, NPCs or tokens), start, next/previous turn, next round, set defeated, end (needs `confirm: true`).
+  - **`apply-damage`** — in D&D 5e through `Actor#applyDamage` with a damage type, so resistances, immunities, vulnerabilities, temporary HP and healing apply, with a multiplier for halved damage; other systems change HP directly.
+- **`FOUNDRY_DEFAULT_ROLL_VISIBILITY`** (`public` / `private`) — `request-player-rolls` uses it when the call leaves visibility out, instead of requiring the AI to ask a human; unset keeps the original behaviour.
 
 ## v0.8.6-emelgo.1 (2026-12-01) — emelgo fork
 

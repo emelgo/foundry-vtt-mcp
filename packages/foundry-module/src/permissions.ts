@@ -49,6 +49,20 @@ export class PermissionManager {
       settingKey: 'allowWriteOperations',
       requiresGM: false,
     },
+    manageCombat: {
+      name: 'Manage Combat',
+      level: PERMISSION_LEVELS.MEDIUM_RISK,
+      description: 'Create and run combats: combatants, initiative, turns',
+      settingKey: 'allowWriteOperations',
+      requiresGM: false,
+    },
+    applyDamage: {
+      name: 'Apply Damage',
+      level: PERMISSION_LEVELS.MEDIUM_RISK,
+      description: 'Damage or heal tokens with the game system rules',
+      settingKey: 'allowWriteOperations',
+      requiresGM: false,
+    },
     showToPlayers: {
       name: 'Show to Players',
       level: PERMISSION_LEVELS.LOW_RISK,
