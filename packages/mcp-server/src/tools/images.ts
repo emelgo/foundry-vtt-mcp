@@ -5,8 +5,7 @@ import { Logger } from '../logger.js';
 /**
  * Use images that are already in Foundry's data folder: create a scene from a map, set
  * actor portraits and tokens, add image pages to journals and change item images.
- * Generating and saving images is the job of a separate image MCP; these tools only point
- * world documents at the saved files. The Foundry side lives in foundry-module/src/images.ts,
+ * These tools only point world documents at existing files. The Foundry side lives in foundry-module/src/images.ts,
  * which checks the path again (and that the file exists) before using it.
  */
 
@@ -69,7 +68,7 @@ export const CreateSceneFromImageSchema = z.object({
   gridDistance: z.number().positive().optional(),
   gridUnits: z.string().trim().min(1).optional(),
   padding: z.number().min(0).max(0.5).optional(),
-  folder: z.string().trim().nullable().optional(),
+  folder: z.string().trim().optional(),
   activate: z.boolean().optional(),
 });
 
@@ -99,8 +98,8 @@ export const SetItemImageSchema = z.object({
 });
 
 const PATH_HELP =
-  'A path inside Foundry data, as saved by the image MCP: worlds/<world>/... or assets/... ' +
-  '(no URLs, no absolute paths, no "..").';
+  "Path inside Foundry's data (worlds/<world>/... or assets/...); no URLs, absolute paths " +
+  'or "..".';
 
 export interface ImageToolsOptions {
   foundryClient: FoundryClient;
@@ -121,11 +120,11 @@ export class ImageTools {
       {
         name: 'create-scene-from-image',
         description:
-          'Create a Foundry scene from a map image already saved in Foundry data (e.g. by the ' +
-          'image MCP in worlds/<world>/ai-generated-maps/). Defaults: square grid of 70 px = 5 ft, ' +
-          'black at 20%, padding 0.25, token vision and fog on, no global light, players can ' +
-          'observe, inactive, in the "AI Generated Maps" folder. Width and height default to ' +
-          'the image size. Does not need the canvas. Requires Allow Write Operations.',
+          "Create a Foundry scene from a map image at a path inside Foundry's data " +
+          '(worlds/<world>/... or assets/...). Defaults: square grid of 70 px = 5 ft, black at ' +
+          '20%, padding 0.25, token vision and fog on, no global light, players can observe, ' +
+          'inactive, no folder. Width and height default to the image size. Does not need the ' +
+          'canvas. Requires Allow Write Operations.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -145,8 +144,7 @@ export class ImageTools {
             },
             folder: {
               type: 'string',
-              description:
-                'Scene folder, created if missing (default "AI Generated Maps"; "" for no folder).',
+              description: 'Scene folder (optional), created if it does not exist.',
             },
             activate: {
               type: 'boolean',

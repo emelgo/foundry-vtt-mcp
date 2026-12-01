@@ -2,10 +2,10 @@ import { ERROR_MESSAGES } from './constants.js';
 import { permissionManager } from './permissions.js';
 
 /**
- * Use images that are already in Foundry's data folder (for example the ones an external
- * image MCP saves under worlds/<world>/...): a scene from an image, actor portraits and
- * tokens, journal image pages and item images. Nothing here uploads, downloads or needs a
- * canvas: it only points documents at files that already exist.
+ * Use images that are already in Foundry's data folder (worlds/<world>/... or assets/...):
+ * a scene from a map image, actor portraits and tokens, journal image pages and item images.
+ * Nothing here uploads, downloads or needs a canvas: it only points documents at files that
+ * already exist.
  */
 
 const g = (): any => (globalThis as any).game;
@@ -26,7 +26,7 @@ const IMAGE_EXTENSIONS = [
 /** Most placed tokens updated by one set-actor-image call. */
 const MAX_PLACED_TOKENS = 200;
 
-/** Defaults of the scene generate-map used to create (backend.ts), kept for consistency. */
+/** Scene defaults: square 5 ft grid, black at 20%, the usual padding and background colour. */
 export const SCENE_DEFAULTS = {
   gridSize: 70,
   gridDistance: 5,
@@ -35,7 +35,6 @@ export const SCENE_DEFAULTS = {
   gridAlpha: 0.2,
   padding: 0.25,
   backgroundColor: '#999999',
-  folder: 'AI Generated Maps',
 } as const;
 
 function requireWrite(operation: string, data: unknown): void {
@@ -154,7 +153,7 @@ export interface CreateSceneFromImageOptions {
   gridDistance?: number;
   gridUnits?: string;
   padding?: number;
-  folder?: string | null;
+  folder?: string;
   activate?: boolean;
 }
 
@@ -261,8 +260,8 @@ export class ImageTools {
     if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
       throw new Error('width and height must be positive whole numbers of pixels');
     }
-    const folderName = options.folder === undefined ? SCENE_DEFAULTS.folder : options.folder;
-    const folderId = await sceneFolderId(folderName ? String(folderName) : null);
+    const folderName = options.folder?.trim();
+    const folderId = await sceneFolderId(folderName || null);
 
     const SceneClass: any =
       (globalThis as any).foundry?.documents?.Scene ?? (globalThis as any).Scene;

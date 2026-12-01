@@ -223,7 +223,7 @@ export class QueryHandlers {
       this.campaignCodex.addShopItems(d)
     );
 
-    // Images already in Foundry data (e.g. from the image MCP): scenes, portraits, pages
+    // Images already in Foundry data: scenes from map images, portraits, tokens, pages
     CONFIG.queries[`${modulePrefix}.createSceneFromImage`] = gm(d =>
       this.images.createSceneFromImage(d)
     );

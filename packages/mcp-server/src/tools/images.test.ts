@@ -5,7 +5,7 @@ import {
   SetActorImageSchema,
   dataImagePathProblem,
 } from './images.js';
-import { MapGenerationTools, MAP_GENERATION_MOVED } from './map-generation.js';
+import { MapGenerationTools, MAP_GENERATION_UNAVAILABLE } from './map-generation.js';
 
 const logger: any = {
   info: vi.fn(),
@@ -17,8 +17,8 @@ const logger: any = {
 
 describe('dataImagePathProblem', () => {
   it('accepts images inside worlds/ and assets/', () => {
-    expect(dataImagePathProblem('worlds/mundo/ai-generated-maps/cripta.png')).toBeNull();
-    expect(dataImagePathProblem('worlds/mundo/ia/retratos/Ana%20la%20Roja.webp')).toBeNull();
+    expect(dataImagePathProblem('worlds/mundo/mapas/cripta.png')).toBeNull();
+    expect(dataImagePathProblem('worlds/mundo/retratos/Ana%20la%20Roja.webp')).toBeNull();
     expect(dataImagePathProblem('assets/tokens/lobo.JPG')).toBeNull();
   });
 
@@ -53,20 +53,20 @@ describe('image tools', () => {
     ]);
     await tools.handleCreateSceneFromImage({
       name: ' Cripta ',
-      image: 'worlds/mundo/ai-generated-maps/cripta.png',
+      image: 'worlds/mundo/mapas/cripta.png',
     });
     expect(query).toHaveBeenLastCalledWith('foundry-mcp-bridge.createSceneFromImage', {
       name: 'Cripta',
-      image: 'worlds/mundo/ai-generated-maps/cripta.png',
+      image: 'worlds/mundo/mapas/cripta.png',
     });
     await tools.handleAddJournalImage({
       journal: 'Misión',
-      image: 'worlds/mundo/ia/ilustraciones/puente.png',
+      image: 'worlds/mundo/ilustraciones/puente.png',
       caption: 'El puente',
     });
     expect(query).toHaveBeenLastCalledWith('foundry-mcp-bridge.addJournalImage', {
       journal: 'Misión',
-      image: 'worlds/mundo/ia/ilustraciones/puente.png',
+      image: 'worlds/mundo/ilustraciones/puente.png',
       caption: 'El puente',
     });
   });
@@ -105,7 +105,7 @@ describe('image tools', () => {
 });
 
 describe('map generation tools in this fork', () => {
-  it('no longer advertises the ComfyUI tools and points callers to the image MCP', async () => {
+  it('no longer advertises the ComfyUI tools and says map generation is not available', async () => {
     const query = vi.fn();
     const tools = new MapGenerationTools({ foundryClient: { query } as any, logger });
     expect(tools.getToolDefinitions().map(d => d.name)).toEqual(['list-scenes', 'switch-scene']);
@@ -114,9 +114,11 @@ describe('map generation tools in this fork', () => {
       await tools.checkMapStatus({ job_id: 'job_1' }),
       await tools.cancelMapJob({ job_id: 'job_1' }),
     ]) {
-      expect(result).toBe(MAP_GENERATION_MOVED);
+      expect(result).toBe(MAP_GENERATION_UNAVAILABLE);
     }
-    expect(MAP_GENERATION_MOVED).toMatch(/create-scene-from-image/);
+    expect(MAP_GENERATION_UNAVAILABLE).toBe(
+      'Map generation is not available. Upload the map image to Foundry and use create-scene-from-image.'
+    );
     expect(query).not.toHaveBeenCalled();
   });
 });
