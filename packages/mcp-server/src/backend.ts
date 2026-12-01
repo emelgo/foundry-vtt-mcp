@@ -48,10 +48,7 @@ import { DnD5eAddFeatureTool } from './tools/dnd5e/add-feature.js';
 import { DnD5eNpcTools } from './tools/dnd5e/npc.js';
 import { DnD5eFeaturesFromCompendiumTools } from './tools/dnd5e/features.js';
 import { ChatTools } from './tools/chat.js';
-
-const CONTROL_HOST = '127.0.0.1';
-
-const CONTROL_PORT = 31414;
+import { CONTROL_HOST, CONTROL_PORT } from './ports.js';
 
 const LOCK_FILE = path.join(os.tmpdir(), 'foundry-mcp-backend.lock');
 

@@ -20,9 +20,7 @@ import * as fs from 'fs';
 
 import * as path from 'path';
 
-const CONTROL_HOST = '127.0.0.1';
-
-const CONTROL_PORT = 31414;
+import { CONTROL_HOST, CONTROL_PORT } from './ports.js';
 
 type BackendReq = { id: string; method: string; params?: any };
 
