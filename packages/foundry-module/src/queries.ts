@@ -2,13 +2,16 @@ import { MODULE_ID } from './constants.js';
 import { FoundryDataAccess } from './data-access.js';
 import { ComfyUIManager } from './comfyui-manager.js';
 import { guardQueryHandler } from './query-guard.js';
+import { GameLoop } from './game-loop.js';
 
 export class QueryHandlers {
   public dataAccess: FoundryDataAccess;
+  public gameLoop: GameLoop;
   private comfyuiManager: ComfyUIManager;
 
   constructor() {
     this.dataAccess = new FoundryDataAccess();
+    this.gameLoop = new GameLoop();
     this.comfyuiManager = new ComfyUIManager();
   }
 
@@ -171,6 +174,18 @@ export class QueryHandlers {
     CONFIG.queries[`${modulePrefix}.addSpellsToActor`] = this.handleAddSpellsToActor.bind(this);
     CONFIG.queries[`${modulePrefix}.addFeaturesFromCompendium`] =
       this.handleAddFeaturesFromCompendium.bind(this);
+
+    // Game loop: chat, events, GM rolls, showing things to players, macros (game-loop.ts)
+    const gm = (fn: (data: any) => any) => async (data: any) => {
+      if (!this.validateGMAccess().allowed) return { error: 'Access denied', success: false };
+      return await fn(data ?? {});
+    };
+    CONFIG.queries[`${modulePrefix}.getChatLog`] = gm(d => this.gameLoop.getChatLog(d));
+    CONFIG.queries[`${modulePrefix}.getEvents`] = gm(d => this.gameLoop.getEvents(d));
+    CONFIG.queries[`${modulePrefix}.rollDice`] = gm(d => this.gameLoop.rollDice(d));
+    CONFIG.queries[`${modulePrefix}.showToPlayers`] = gm(d => this.gameLoop.showToPlayers(d));
+    CONFIG.queries[`${modulePrefix}.listMacros`] = gm(d => this.gameLoop.listMacros(d));
+    CONFIG.queries[`${modulePrefix}.runMacro`] = gm(d => this.gameLoop.runMacro(d));
 
     // SECURITY: these handlers are reachable by any connected user through Foundry's
     // User#query, so only accept those calls from a GM. See query-guard.ts.

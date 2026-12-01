@@ -49,6 +49,20 @@ export class PermissionManager {
       settingKey: 'allowWriteOperations',
       requiresGM: false,
     },
+    showToPlayers: {
+      name: 'Show to Players',
+      level: PERMISSION_LEVELS.LOW_RISK,
+      description: 'Show images, journals or journal pages to players',
+      settingKey: 'allowWriteOperations',
+      requiresGM: false,
+    },
+    runMacro: {
+      name: 'Run Macro',
+      level: PERMISSION_LEVELS.HIGH_RISK,
+      description: 'Run an existing world macro (never code sent by the caller)',
+      settingKey: 'allowWriteOperations',
+      requiresGM: false,
+    },
     createChatMessage: {
       name: 'Create Chat Message',
       level: PERMISSION_LEVELS.LOW_RISK,
