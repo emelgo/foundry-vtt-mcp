@@ -20,6 +20,12 @@
   - **`get-combat-state`** — turn order, round, whose turn, initiative, HP, AC, conditions, NPC/hidden/defeated.
   - **`manage-combat`** — create (given tokens or the whole scene), add/remove, roll initiative (all, NPCs or tokens), start, next/previous turn, next round, set defeated, end (needs `confirm: true`).
   - **`apply-damage`** — in D&D 5e through `Actor#applyDamage` with a damage type, so resistances, immunities, vulnerabilities, temporary HP and healing apply, with a multiplier for halved damage; other systems change HP directly.
+- **Scene and ambience tools**:
+  - **`get-scene-environment`** — darkness, global light, lights (on/off, radius, Tagger tags), doors (open/closed/locked, secret) and the world time with the calendar date.
+  - **`set-scene-lighting`** — darkness, global light, and lights on/off by id, all, or Tagger tag.
+  - **`manage-doors`** — open, close or lock doors by id or all.
+  - **`advance-time`** — move the world clock forward (up to a year).
+  - **`draw-roll-table`** — draw from a roll table and post it public, GM-only, blind or self.
 - **`FOUNDRY_DEFAULT_ROLL_VISIBILITY`** (`public` / `private`) — `request-player-rolls` uses it when the call leaves visibility out, instead of requiring the AI to ask a human; unset keeps the original behaviour.
 
 ## v0.8.6-emelgo.1 (2026-12-01) — emelgo fork
