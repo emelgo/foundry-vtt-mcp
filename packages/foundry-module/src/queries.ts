@@ -6,6 +6,7 @@ import { GameLoop } from './game-loop.js';
 import { CombatTools } from './combat.js';
 import { SceneEnvironment } from './scene-environment.js';
 import { CampaignCodexTools } from './campaign-codex.js';
+import { ImageTools } from './images.js';
 
 export class QueryHandlers {
   public dataAccess: FoundryDataAccess;
@@ -13,6 +14,7 @@ export class QueryHandlers {
   public combat: CombatTools;
   public sceneEnvironment: SceneEnvironment;
   public campaignCodex: CampaignCodexTools;
+  public images: ImageTools;
   private comfyuiManager: ComfyUIManager;
 
   constructor() {
@@ -21,6 +23,7 @@ export class QueryHandlers {
     this.combat = new CombatTools();
     this.sceneEnvironment = new SceneEnvironment();
     this.campaignCodex = new CampaignCodexTools();
+    this.images = new ImageTools();
     this.comfyuiManager = new ComfyUIManager();
   }
 
@@ -219,6 +222,14 @@ export class QueryHandlers {
     CONFIG.queries[`${modulePrefix}.codexShopAddItems`] = gm(d =>
       this.campaignCodex.addShopItems(d)
     );
+
+    // Images already in Foundry data (e.g. from the image MCP): scenes, portraits, pages
+    CONFIG.queries[`${modulePrefix}.createSceneFromImage`] = gm(d =>
+      this.images.createSceneFromImage(d)
+    );
+    CONFIG.queries[`${modulePrefix}.setActorImage`] = gm(d => this.images.setActorImage(d));
+    CONFIG.queries[`${modulePrefix}.addJournalImage`] = gm(d => this.images.addJournalImage(d));
+    CONFIG.queries[`${modulePrefix}.setItemImage`] = gm(d => this.images.setItemImage(d));
 
     // SECURITY: these handlers are reachable by any connected user through Foundry's
     // User#query, so only accept those calls from a GM. See query-guard.ts.
