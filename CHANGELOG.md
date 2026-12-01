@@ -6,14 +6,22 @@
 
 - **Windows installer build** (#134) — the bundled Node.js is now unpacked with Windows' built-in `tar`, after a GitHub runner image update broke `Expand-Archive` under Windows PowerShell 5.1
 
+## Unreleased (emelgo fork)
+
+### Changes
+
+- **`create-scene-from-image` no longer uses a default folder** — scenes go to the root of the Scenes directory unless `folder` is given; that folder is created if it does not exist.
+- **Clearer descriptions for the image tools** — paths are described as a path inside Foundry's data (`worlds/<world>/...` or `assets/...`).
+- **`generate-map`, `check-map-status` and `cancel-map-job` reply** "Map generation is not available. Upload the map image to Foundry and use create-scene-from-image."
+
 ## v0.8.6-emelgo.3 (2026-12-01) — emelgo fork
 
-Tools to use images saved by a separate image MCP, and `run-macro` limited to GM macros (71 → 72 tools in total).
+Tools to use images already in Foundry's data, and `run-macro` limited to GM macros (71 → 72 tools in total).
 
 ### New Features
 
-- **Image tools**, to use images that are already in Foundry data (for example the maps, portraits, tokens and illustrations a separate image MCP saves under `worlds/<world>/ai-generated-maps/` and `worlds/<world>/ia/`). They only point world documents at existing files: nothing is uploaded or downloaded, and none needs the canvas.
-  - **`create-scene-from-image`** — a scene from a map image, with name, size (defaults to the image's own), grid size and distance, padding, folder and optional activation. Defaults match the scene `generate-map` created: square grid of 70 px = 5 ft, black at 20%, padding 0.25, token vision and fog on, no global light, players observe, inactive, in "AI Generated Maps". On Foundry 14 it gets its first Level the way the UI creates one (`defaultLevel0000`, the localized default name, background image and colour, `initialLevel`).
+- **Image tools**, to use maps, portraits, tokens and illustrations that are already in Foundry's data (`worlds/<world>/...` or `assets/...`). They only point world documents at existing files: nothing is uploaded or downloaded, and none needs the canvas.
+  - **`create-scene-from-image`** — a scene from a map image, with name, size (defaults to the image's own), grid size and distance, padding, folder and optional activation. Defaults: square grid of 70 px = 5 ft, black at 20%, padding 0.25, token vision and fog on, no global light, players observe, inactive. On Foundry 14 it gets its first Level the way the UI creates one (`defaultLevel0000`, the localized default name, background image and colour, `initialLevel`).
   - **`set-actor-image`** — the actor's portrait and, optionally, its prototype token image and the tokens of that actor already placed on scenes.
   - **`add-journal-image`** — an image page at the end of a journal or quest journal, with an optional caption.
   - **`set-item-image`** — the image of a world item or of an item an actor owns.
@@ -21,7 +29,7 @@ Tools to use images saved by a separate image MCP, and `run-macro` limited to GM
 
 ### Changes
 
-- **`generate-map`, `check-map-status` and `cancel-map-job` are no longer announced** — there is no ComfyUI next to the server in this fork; maps come from the separate image MCP. If a client still calls them, they answer that map generation goes through the image MCP and to use `create-scene-from-image`. The ComfyUI code itself is untouched.
+- **`generate-map`, `check-map-status` and `cancel-map-job` are no longer announced** — there is no ComfyUI next to the server in this fork. If a client still calls them, they answer that map generation is not available and to use `create-scene-from-image`. The ComfyUI code itself is untouched.
 
 - **`run-macro` only runs macros created by a GM, and only by id** — it takes the macro id (or `Macro.<id>` uuid) from `list-macros`; a name is refused with the matching id. A macro made by a player, or by a deleted user, never runs with the bridge's GM authority. `list-macros` now shows each macro's author and `runnable`, and its search also matches an exact id.
 

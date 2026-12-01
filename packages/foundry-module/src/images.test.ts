@@ -139,7 +139,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('validateDataImagePath', () => {
   it('only accepts images of this world or assets/', () => {
-    expect(validateDataImagePath(' worlds/mundo/ia/a.png ', 'mundo')).toBe('worlds/mundo/ia/a.png');
+    expect(validateDataImagePath(' worlds/mundo/a.png ', 'mundo')).toBe('worlds/mundo/a.png');
     expect(validateDataImagePath('assets/a.webp', 'mundo')).toBe('assets/a.webp');
     expect(() => validateDataImagePath('worlds/otro/a.png', 'mundo')).toThrow(/worlds\/mundo/);
     expect(() => validateDataImagePath('worlds/mundo/../otro/a.png', 'mundo')).toThrow(/\.\./);
@@ -158,17 +158,17 @@ describe('createSceneFromImage', () => {
     env = stubFoundry();
   });
 
-  it('creates the scene with a v14 level and the generate-map defaults', async () => {
+  it('creates the scene with a v14 level and the defaults, without a folder', async () => {
     const result = await new ImageTools().createSceneFromImage({
       name: 'Cripta',
-      image: 'worlds/mundo/ai-generated-maps/cripta.png',
+      image: 'worlds/mundo/mapas/cripta.png',
     });
     const data = env.created[0];
     expect(data.levels).toEqual([
       {
         _id: 'defaultLevel0000',
         name: 'Nivel',
-        background: { src: 'worlds/mundo/ai-generated-maps/cripta.png', color: '#999999' },
+        background: { src: 'worlds/mundo/mapas/cripta.png', color: '#999999' },
       },
     ]);
     expect(data.initialLevel).toBe('defaultLevel0000');
@@ -185,33 +185,49 @@ describe('createSceneFromImage', () => {
       navigation: true,
       active: false,
       ownership: { default: 2 },
-      folder: 'f0',
     });
-    expect(env.folders[0]).toMatchObject({ name: 'AI Generated Maps', type: 'Scene' });
+    expect(data.folder).toBeUndefined();
+    expect(env.folders).toEqual([]);
     expect(result).toMatchObject({
       id: 'new',
-      image: 'worlds/mundo/ai-generated-maps/cripta.png',
+      image: 'worlds/mundo/mapas/cripta.png',
       level: { id: 'defaultLevel0000', name: 'Nivel' },
-      folder: 'AI Generated Maps',
+      folder: null,
     });
   });
 
-  it('uses the given size, grid and padding, keeps the ratio and skips the folder', async () => {
-    await new ImageTools().createSceneFromImage({
+  it('uses the given size, grid and padding, keeps the ratio and creates the folder', async () => {
+    const result = await new ImageTools().createSceneFromImage({
       name: 'Bosque',
       image: 'assets/mapas/bosque.jpg',
       width: 3072,
       gridSize: 140,
       padding: 0,
-      folder: '',
+      folder: 'Mapas',
     });
     expect(env.created[0]).toMatchObject({
       width: 3072,
       height: 2048,
       padding: 0,
       grid: { size: 140 },
+      folder: 'f0',
     });
-    expect(env.created[0].folder).toBeUndefined();
+    expect(env.folders).toEqual([expect.objectContaining({ name: 'Mapas', type: 'Scene' })]);
+    expect(result.folder).toBe('Mapas');
+    // An existing folder is reused, and an empty name means no folder.
+    await new ImageTools().createSceneFromImage({
+      name: 'Bosque 2',
+      image: 'assets/mapas/bosque.jpg',
+      folder: 'Mapas',
+    });
+    await new ImageTools().createSceneFromImage({
+      name: 'Bosque 3',
+      image: 'assets/mapas/bosque.jpg',
+      folder: ' ',
+    });
+    expect(env.folders).toHaveLength(1);
+    expect(env.created[1].folder).toBe('f0');
+    expect(env.created[2].folder).toBeUndefined();
   });
 
   it('refuses missing files, other worlds and writes when not allowed', async () => {
@@ -246,14 +262,14 @@ describe('setActorImage', () => {
     const env = stubFoundry();
     const result = await new ImageTools().setActorImage({
       actor: 'ana',
-      image: 'worlds/mundo/ia/retratos/ana.png',
-      tokenImage: 'worlds/mundo/ia/tokens/ana.png',
+      image: 'worlds/mundo/retratos/ana.png',
+      tokenImage: 'worlds/mundo/tokens/ana.png',
       updatePlacedTokens: true,
     });
-    expect(env.ana.img).toBe('worlds/mundo/ia/retratos/ana.png');
-    expect(env.ana.prototypeToken.texture.src).toBe('worlds/mundo/ia/tokens/ana.png');
+    expect(env.ana.img).toBe('worlds/mundo/retratos/ana.png');
+    expect(env.ana.prototypeToken.texture.src).toBe('worlds/mundo/tokens/ana.png');
     expect(env.sceneUpdateTokens).toHaveBeenCalledWith('Token', [
-      { _id: 't1', 'texture.src': 'worlds/mundo/ia/tokens/ana.png' },
+      { _id: 't1', 'texture.src': 'worlds/mundo/tokens/ana.png' },
     ]);
     expect(result.placedTokensUpdated).toEqual([{ scene: 'Taberna', token: 't1' }]);
   });
@@ -271,14 +287,14 @@ describe('addJournalImage and setItemImage', () => {
     const env = stubFoundry();
     const result = await new ImageTools().addJournalImage({
       journal: 'Misión del puente',
-      image: 'worlds/mundo/ia/ilustraciones/el%20puente.png',
+      image: 'worlds/mundo/ilustraciones/el%20puente.png',
       caption: 'El puente al amanecer',
     });
     expect(env.pageCreate).toHaveBeenCalledWith('JournalEntryPage', [
       {
         name: 'El puente al amanecer',
         type: 'image',
-        src: 'worlds/mundo/ia/ilustraciones/el%20puente.png',
+        src: 'worlds/mundo/ilustraciones/el%20puente.png',
         image: { caption: 'El puente al amanecer' },
         title: { show: false, level: 1 },
         sort: 300000,
@@ -291,7 +307,7 @@ describe('addJournalImage and setItemImage', () => {
     const env = stubFoundry();
     await new ImageTools().addJournalImage({
       journal: 'j1',
-      image: 'worlds/mundo/ia/notas/el%20mapa.webp',
+      image: 'worlds/mundo/notas/el%20mapa.webp',
     });
     expect(env.pageCreate.mock.calls[0][1][0].name).toBe('el mapa');
   });
