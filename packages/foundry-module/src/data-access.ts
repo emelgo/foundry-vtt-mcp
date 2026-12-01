@@ -7506,6 +7506,7 @@ export class FoundryDataAccess {
     language?: string;
     chatLog?: boolean;
     whisperTo?: string[];
+    alias?: string;
   }): Promise<any> {
     this.validateFoundryState();
 
@@ -7536,8 +7537,10 @@ export class FoundryDataAccess {
         throw new Error(`Actor not found: ${data.actorIdentifier}`);
       }
       [token] = (actor.getActiveTokens(false, false) as any[]) || [];
+    } else if (typeof data.alias === 'string' && data.alias.trim()) {
+      return this.createNarrationMessage(content, data.alias.trim(), data.whisperTo);
     } else {
-      throw new Error('Either actorIdentifier or tokenId is required');
+      throw new Error('Either actorIdentifier, tokenId or alias is required');
     }
 
     // Two shapes of the same token are needed below and they are not interchangeable:
@@ -7620,6 +7623,39 @@ export class FoundryDataAccess {
       id: chatMessage?.id,
       speakerName: messageData.speaker?.alias || actor?.name,
       polyglotApplied: applyPolyglot,
+      delivery: whisperIds.length > 0 ? 'whisper' : 'chatLog',
+      ...(whisperIds.length > 0 ? { whisperedTo: whisperIds.length } : {}),
+    };
+  }
+
+  /**
+   * Narration: a chat-log line with a free speaker name and no actor behind it (the GM as
+   * narrator, an off-screen voice, a sign on the wall). There is no token to anchor a bubble
+   * to, so it is always a chat-log message. The speaker is built by hand rather than through
+   * ChatMessage.getSpeaker(), which would fall back to the posting user's assigned character.
+   */
+  private async createNarrationMessage(
+    content: string,
+    alias: string,
+    whisperTo?: string[]
+  ): Promise<any> {
+    const whisperIds = whisperTo?.length ? this.resolveWhisperTargets(whisperTo) : [];
+    const messageData: Record<string, any> = {
+      content,
+      speaker: { scene: null, actor: null, token: null, alias: escapeHTML(alias) },
+      style: (CONST as any).CHAT_MESSAGE_STYLES?.IC ?? (CONST as any).CHAT_MESSAGE_TYPES?.IC,
+    };
+    if (whisperIds.length > 0) {
+      messageData.whisper = whisperIds;
+    }
+
+    const chatMessage = await ChatMessage.create(messageData);
+
+    return {
+      success: true,
+      id: chatMessage?.id,
+      speakerName: alias,
+      polyglotApplied: false,
       delivery: whisperIds.length > 0 ? 'whisper' : 'chatLog',
       ...(whisperIds.length > 0 ? { whisperedTo: whisperIds.length } : {}),
     };

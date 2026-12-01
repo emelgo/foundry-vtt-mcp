@@ -23,7 +23,9 @@ export class ChatTools {
         description:
           'Speak an in-character line as an actor or a specific token: a floating speech ' +
           'bubble over the token (the default), a real chat-log message, or a whisper to ' +
-          'named players. Pass a language to have Polyglot scramble a chat-log message for ' +
+          'named players. To narrate without an actor (the GM as narrator, an off-screen voice), ' +
+          'pass alias instead of actorIdentifier/tokenId: it always posts a chat-log message. ' +
+          'Pass a language to have Polyglot scramble a chat-log message for ' +
           "viewers who don't know it. One call posts one line. Requires Allow Write " +
           'Operations in the bridge module settings.',
         inputSchema: {
@@ -41,6 +43,13 @@ export class ChatTools {
                 'ID of a specific token on the current scene. Prefer this over actorIdentifier ' +
                 'when several tokens share one actor (guards, bandits), since a name lookup ' +
                 'cannot tell them apart.',
+            },
+            alias: {
+              type: 'string',
+              description:
+                'Speaker name for narration with no actor behind it (e.g. "Narrador", "Una voz en ' +
+                'la oscuridad"). Used only when neither actorIdentifier nor tokenId is given; ' +
+                'always delivered as a chat-log message (or a whisper with whisperTo).',
             },
             content: {
               type: 'string',
@@ -90,15 +99,16 @@ export class ChatTools {
         language: z.string().optional(),
         chatLog: z.boolean().optional(),
         whisperTo: z.array(z.string()).optional(),
+        alias: z.string().trim().min(1).optional(),
       })
-      .refine(v => v.actorIdentifier || v.tokenId, {
-        message: 'Either actorIdentifier or tokenId is required',
+      .refine(v => v.actorIdentifier || v.tokenId || v.alias, {
+        message: 'Either actorIdentifier, tokenId or alias is required',
       });
 
     const parsed = schema.parse(args);
 
     this.logger.info('Creating chat message', {
-      speaker: parsed.tokenId ?? parsed.actorIdentifier,
+      speaker: parsed.tokenId ?? parsed.actorIdentifier ?? parsed.alias,
       whispered: !!parsed.whisperTo?.length,
     });
 
@@ -109,7 +119,7 @@ export class ChatTools {
     } catch (error) {
       this.logger.error('Failed to create chat message', { error });
       throw new Error(
-        `Failed to create chat message for "${parsed.tokenId ?? parsed.actorIdentifier}": ` +
+        `Failed to create chat message for "${parsed.tokenId ?? parsed.actorIdentifier ?? parsed.alias}": ` +
           `${error instanceof Error ? error.message : 'Unknown error'}`
       );
     }

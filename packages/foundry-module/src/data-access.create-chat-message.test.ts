@@ -374,4 +374,76 @@ describe('FoundryDataAccess.createChatMessage', () => {
       expect(broadcast).toHaveBeenCalledOnce();
     });
   });
+
+  describe('narration (alias, no actor)', () => {
+    it('posts a chat-log line under the alias, with no actor, token or bubble', async () => {
+      const { dataAccess, create, getSpeaker, broadcast } = setupFoundry();
+
+      const result = await dataAccess.createChatMessage({
+        alias: 'Narrador',
+        content: 'La puerta cruje.',
+      });
+
+      expect(broadcast).not.toHaveBeenCalled();
+      expect(getSpeaker).not.toHaveBeenCalled();
+      expect(create).toHaveBeenCalledOnce();
+      const [data] = create.mock.calls[0];
+      expect(data.speaker).toEqual({ scene: null, actor: null, token: null, alias: 'Narrador' });
+      expect(data.content).toBe('La puerta cruje.');
+      expect(data.whisper).toBeUndefined();
+      expect(result).toMatchObject({ success: true, delivery: 'chatLog', speakerName: 'Narrador' });
+    });
+
+    it('whispers narration to the resolved player', async () => {
+      const { dataAccess, create } = setupFoundry();
+
+      const result = await dataAccess.createChatMessage({
+        alias: 'Narrador',
+        content: 'Solo tú lo oyes.',
+        whisperTo: ['Alice'],
+      });
+
+      expect(create.mock.calls[0][0].whisper).toEqual(['user-alice']);
+      expect(result).toMatchObject({ delivery: 'whisper', whisperedTo: 1 });
+    });
+
+    it('escapes HTML in the alias and the content', async () => {
+      const { dataAccess, create } = setupFoundry();
+
+      await dataAccess.createChatMessage({ alias: '<b>Voz</b>', content: '<i>eco</i>' });
+
+      const [data] = create.mock.calls[0];
+      expect(data.speaker.alias).not.toContain('<b>');
+      expect(data.content).not.toContain('<i>');
+    });
+
+    it('prefers the actor when both an actor and an alias are given', async () => {
+      const { dataAccess, broadcast } = setupFoundry();
+
+      await dataAccess.createChatMessage({
+        actorIdentifier: 'Wenet',
+        alias: 'Narrador',
+        content: 'Hola.',
+      });
+
+      expect(broadcast).toHaveBeenCalledOnce();
+    });
+
+    it('refuses narration when write operations are disabled', async () => {
+      const { dataAccess, create } = setupFoundry({ allowWriteOperations: false });
+
+      await expect(
+        dataAccess.createChatMessage({ alias: 'Narrador', content: 'Nada.' })
+      ).rejects.toThrow(/disabled/);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('still refuses a line with no speaker at all', async () => {
+      const { dataAccess } = setupFoundry();
+
+      await expect(dataAccess.createChatMessage({ content: 'Nadie habla.' })).rejects.toThrow(
+        /actorIdentifier, tokenId or alias/
+      );
+    });
+  });
 });
