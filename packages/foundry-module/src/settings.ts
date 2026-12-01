@@ -313,6 +313,17 @@ export class ModuleSettings {
     // SECTION 4: CONNECTION BEHAVIOR
     // ============================================================================
 
+    game.settings.register(this.moduleId, 'warmCompendiumIndexes', {
+      name: 'Preload Compendium Indexes',
+      hint:
+        'When the GM loads the world, load every compendium search index in the background so ' +
+        'the first compendium search is fast. Turn off on very slow servers.',
+      scope: 'world',
+      config: true,
+      type: Boolean,
+      default: true,
+    });
+
     game.settings.register(this.moduleId, 'enableNotifications', {
       name: 'Show Connection Messages',
       hint: 'Display notifications when connecting/disconnecting from AI model',

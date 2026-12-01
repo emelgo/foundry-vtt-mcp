@@ -12,6 +12,14 @@ const HTML_ESCAPES: Record<string, string> = {
   "'": '&#x27;',
 };
 
+/**
+ * searchCompendium waits at most this long for cold pack indexes, staying under the MCP
+ * server's default 10 s query timeout; packs not ready are skipped and reported.
+ */
+const SEARCH_INDEX_BUDGET_MS = 7000;
+/** Pack indexes loaded at the same time during a search. */
+const SEARCH_INDEX_CONCURRENCY = 4;
+
 /** Escape text so it renders as written when Foundry inserts it as HTML. */
 function escapeHTML(text: string): string {
   return text.replace(/[&<>"']/g, c => HTML_ESCAPES[c]);
@@ -2826,6 +2834,82 @@ export class FoundryDataAccess {
   /**
    * Search compendium packs for items matching query with optional filters
    */
+  /** Packs a search skipped because their index was still loading (see searchCompendium). */
+  public lastSearchSkippedPacks: string[] = [];
+
+  /**
+   * Load the search index (name, img, type) of several packs at once, waiting at most
+   * budgetMs. Foundry caches an index once loaded, so warm packs return immediately.
+   * Packs not ready by the deadline are returned in `pending`; their loads are not
+   * cancelled, so a retry finds them cached.
+   */
+  async loadPackIndexes(
+    packs: any[],
+    budgetMs: number,
+    concurrency = SEARCH_INDEX_CONCURRENCY
+  ): Promise<{ indexes: Map<string, any>; pending: any[] }> {
+    const indexes = new Map<string, any>();
+    const queue = [...packs];
+
+    const loadOne = async (pack: any): Promise<void> => {
+      let packIndex: any;
+      try {
+        // In Foundry v13+ getIndex() returns the index Collection; use the return value
+        // so we don't depend on pack.indexed state.
+        packIndex = await pack.getIndex({ fields: ['name', 'img', 'type'] });
+      } catch {
+        // Fallback: older Foundry API without fields option
+        packIndex = await pack.getIndex();
+      }
+      const source = packIndex && typeof packIndex.values === 'function' ? packIndex : pack.index;
+      if (source) indexes.set(pack.metadata.id, source);
+    };
+
+    const worker = async (): Promise<void> => {
+      for (let pack = queue.shift(); pack; pack = queue.shift()) {
+        try {
+          await loadOne(pack);
+        } catch (error) {
+          console.warn(`[${this.moduleId}] Failed to load index of ${pack.metadata?.id}:`, error);
+          indexes.set(pack.metadata.id, null);
+        }
+      }
+    };
+
+    const workers = Array.from({ length: Math.max(1, Math.min(concurrency, packs.length)) }, () =>
+      worker()
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(workers),
+      new Promise<void>(resolve => {
+        timer = setTimeout(resolve, budgetMs);
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+
+    // Stop handing out new packs; loads already started finish in the background.
+    // A pack is pending if it never started, is still loading, or failed (stored as null).
+    queue.splice(0);
+    const pending = packs.filter(pack => !indexes.get(pack.metadata.id));
+    for (const [id, index] of indexes) {
+      if (!index) indexes.delete(id);
+    }
+    return { indexes, pending };
+  }
+
+  /**
+   * Load every searchable pack index in the background (low concurrency), so the first
+   * search after the world loads does not pay for cold indexes. Safe to call repeatedly.
+   */
+  async warmCompendiumIndexes(): Promise<{ loaded: number; total: number }> {
+    const packs = Array.from(game.packs.values()).filter(
+      (pack: any) => pack.metadata.type !== 'Scene'
+    );
+    const { indexes } = await this.loadPackIndexes(packs, Number.POSITIVE_INFINITY, 2);
+    return { loaded: indexes.size, total: packs.length };
+  }
+
   async searchCompendium(
     query: string,
     packType?: string,
@@ -2920,18 +3004,16 @@ export class FoundryDataAccess {
       return pack.metadata.type !== 'Scene'; // Exclude scene packs for safety
     });
 
+    // Indexes load in parallel within a time budget, so a cold search on a slow server
+    // answers with what is ready instead of timing out. Packs still loading keep loading in
+    // the background (warming Foundry's cache) and are reported in lastSearchSkippedPacks.
+    const { indexes, pending } = await this.loadPackIndexes(packs, SEARCH_INDEX_BUDGET_MS);
+    this.lastSearchSkippedPacks = pending.map((pack: any) => pack.metadata.id);
+
     for (const pack of packs) {
       try {
-        // Ensure pack index is loaded.
-        // In Foundry v13 getIndex() returns the index Collection; always call it
-        // and use the return value so we don't depend on pack.indexed state.
-        let packIndex: any;
-        try {
-          packIndex = await (pack as any).getIndex({ fields: ['name', 'img', 'type'] });
-        } catch {
-          // Fallback: older Foundry API without fields option
-          packIndex = await (pack as any).getIndex();
-        }
+        const packIndex: any = indexes.get(pack.metadata.id);
+        if (!packIndex) continue;
 
         // Use the returned index if available, otherwise fall back to pack.index
         const indexSource =

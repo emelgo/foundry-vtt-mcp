@@ -314,6 +314,7 @@ export class QueryHandlers {
       hasLegendaryActions?: boolean;
       spellcaster?: boolean;
     };
+    includeMeta?: boolean;
   }): Promise<any> {
     try {
       // SECURITY: Silent GM validation
@@ -333,7 +334,14 @@ export class QueryHandlers {
         throw new Error('query parameter is required and must be a string');
       }
 
-      return await this.dataAccess.searchCompendium(data.query, data.packType, data.filters);
+      const results = await this.dataAccess.searchCompendium(
+        data.query,
+        data.packType,
+        data.filters
+      );
+      // Older MCP servers expect a bare array; newer ones ask for the skipped packs too.
+      if (!data.includeMeta) return results;
+      return { results, skippedPacks: [...this.dataAccess.lastSearchSkippedPacks] };
     } catch (error) {
       throw new Error(
         `Failed to search compendium: ${error instanceof Error ? error.message : 'Unknown error'}`

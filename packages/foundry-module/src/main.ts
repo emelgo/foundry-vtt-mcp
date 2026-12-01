@@ -96,6 +96,9 @@ class FoundryMCPBridge {
       // Auto-build enhanced creature index if enabled and not exists
       await this.checkAndBuildEnhancedIndex();
 
+      // Preload compendium search indexes in the background (not awaited)
+      this.warmCompendiumIndexes();
+
       // Start ComfyUI startup monitoring if module is enabled
       if (enabled) {
         await this.startComfyUIMonitoring();
@@ -151,6 +154,27 @@ class FoundryMCPBridge {
     } catch (error) {
       console.warn(`[${MODULE_ID}] Failed to auto-build enhanced index:`, error);
     }
+  }
+
+  /**
+   * Load compendium search indexes in the background so the first search is not cold.
+   */
+  private warmCompendiumIndexes(): void {
+    if (!this.isGMUser()) return;
+    if (this.settings.getSetting('warmCompendiumIndexes') === false) return;
+    const dataAccess = this.queryHandlers?.dataAccess;
+    if (!dataAccess?.warmCompendiumIndexes) return;
+    const started = Date.now();
+    dataAccess
+      .warmCompendiumIndexes()
+      .then(({ loaded, total }: { loaded: number; total: number }) =>
+        console.log(
+          `[${MODULE_ID}] Compendium indexes preloaded: ${loaded}/${total} in ${Date.now() - started} ms`
+        )
+      )
+      .catch((error: unknown) =>
+        console.warn(`[${MODULE_ID}] Compendium index preload failed:`, error)
+      );
   }
 
   /**
