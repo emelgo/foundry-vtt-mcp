@@ -58,7 +58,7 @@ export const ShowToPlayersSchema = z
 export const ListMacrosSchema = z.object({ search: z.string().optional() });
 
 export const RunMacroSchema = z.object({
-  macro: z.string().trim().min(1, 'macro (name or id) is required'),
+  macro: z.string().trim().min(1, 'macro id is required (see list-macros)'),
   args: z.record(z.string(), z.any()).optional(),
 });
 
@@ -174,22 +174,29 @@ export class GameLoopTools {
       },
       {
         name: 'list-macros',
-        description: 'List the world macros the GM can run (id, name, type, folder).',
+        description:
+          'List world macros: id, name, type, folder, author, and runnable (only macros created ' +
+          'by a GM can be run). search matches the name or the id.',
         inputSchema: {
           type: 'object',
-          properties: { search: { type: 'string', description: 'Filter by name.' } },
+          properties: {
+            search: { type: 'string', description: 'Filter by name, or an exact id.' },
+          },
         },
       },
       {
         name: 'run-macro',
         description:
-          'Run an existing world macro by name or id. Script macros receive args as variables ' +
-          '(scope) and as `args`. Only macros already in the world can run; this never executes ' +
-          'code sent by the caller. Requires Allow Write Operations.',
+          'Run an existing world macro by its id (from list-macros). Only macros created by a GM ' +
+          'can run, and never code sent by the caller. Script macros receive args as variables ' +
+          '(scope) and as `args`. Requires Allow Write Operations.',
         inputSchema: {
           type: 'object',
           properties: {
-            macro: { type: 'string', description: 'Macro name or id.' },
+            macro: {
+              type: 'string',
+              description: 'Macro id (or Macro.<id> uuid) from list-macros.',
+            },
             args: { type: 'object', description: 'Arguments passed to a script macro.' },
           },
           required: ['macro'],
