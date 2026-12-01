@@ -8340,7 +8340,11 @@ export class FoundryDataAccess {
         if (options.sorting !== undefined) data.sorting = options.sorting;
         if (options.folder !== undefined) data.folder = options.folder;
         if (options.color !== undefined) data.color = options.color;
-        const pl = await ((game as any).playlists as any).createDocuments([data]);
+        // createDocuments is a static of the Document class; WorldCollection (game.playlists)
+        // has no such method in v14, so going through the collection throws.
+        const PlaylistClass: any =
+          (globalThis as any).Playlist ?? (CONFIG as any).Playlist?.documentClass;
+        const pl = await PlaylistClass.createDocuments([data]);
         const doc = Array.isArray(pl) ? pl[0] : pl;
 
         let soundsCreated = 0;
