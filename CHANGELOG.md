@@ -6,6 +6,15 @@
 
 - **Windows installer build** (#134) — the bundled Node.js is now unpacked with Windows' built-in `tar`, after a GitHub runner image update broke `Expand-Archive` under Windows PowerShell 5.1
 
+## Unreleased (emelgo fork)
+
+Two new tools (74 in total).
+
+### New Features
+
+- **`transfer-item`** — moves a physical item (or part of a stack) and/or coins between actors or scene tokens: a trade, a theft the GM has resolved, loot. Tokens of the current scene are matched first, so an unlinked NPC token gives from its own inventory. The item arrives unequipped and unattuned and stacks onto an identical item the target already has. Features, spells and natural weapons cannot be moved. Write operation (`transferItem`).
+- **`manage-calendar`** — `get` returns the current date (1-based month and day, month name) and calendar; `set-date` jumps to a date, forwards or backwards, counting days with the calendar's own months and leap years (it does not rely on `componentsToTime`, whose meaning differs between Foundry's calendar and Mini Calendar's); `set-calendar` validates a calendar with Foundry's `CalendarData` and loads it into Mini Calendar (`wgtgm-mini-calendar`, which must be active), with its preset notes. Clients reload to see a new calendar. Write operations (`advanceTime`, `manageCalendar`).
+
 ## v0.8.6-emelgo.4 (2026-12-01) — emelgo fork
 
 Generic wording and defaults for the image tools (72 tools, unchanged).
