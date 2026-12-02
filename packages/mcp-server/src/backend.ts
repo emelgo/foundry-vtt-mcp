@@ -32,6 +32,7 @@ import { GameLoopTools } from './tools/game-loop.js';
 import { CombatTools } from './tools/combat.js';
 import { SceneEnvironmentTools } from './tools/scene-environment.js';
 import { InventoryCalendarTools } from './tools/inventory-calendar.js';
+import { ModuleApiTools } from './tools/module-apis.js';
 import { ImageTools } from './tools/images.js';
 import { CampaignCodexTools } from './tools/campaign-codex.js';
 
@@ -1223,6 +1224,7 @@ async function startBackend(): Promise<void> {
   const combatTools = new CombatTools({ foundryClient, logger });
   const sceneEnvironmentTools = new SceneEnvironmentTools({ foundryClient, logger });
   const inventoryCalendarTools = new InventoryCalendarTools({ foundryClient, logger });
+  const moduleApiTools = new ModuleApiTools({ foundryClient, logger });
   const imageTools = new ImageTools({ foundryClient, logger });
   const campaignCodexTools = new CampaignCodexTools({ foundryClient, logger });
 
@@ -1462,6 +1464,7 @@ async function startBackend(): Promise<void> {
     ...combatTools.getToolDefinitions(),
     ...sceneEnvironmentTools.getToolDefinitions(),
     ...inventoryCalendarTools.getToolDefinitions(),
+    ...moduleApiTools.getToolDefinitions(),
     ...imageTools.getToolDefinitions(),
     ...campaignCodexTools.getToolDefinitions(),
 
@@ -1777,6 +1780,26 @@ async function startBackend(): Promise<void> {
 
                 case 'manage-calendar':
                   result = await inventoryCalendarTools.handleManageCalendar(args);
+                  break;
+
+                case 'list-module-apis':
+                  result = await moduleApiTools.handleListModuleApis(args);
+                  break;
+
+                case 'call-module-api':
+                  result = await moduleApiTools.handleCallModuleApi(args);
+                  break;
+
+                case 'manage-documents':
+                  result = await moduleApiTools.handleManageDocuments(args);
+                  break;
+
+                case 'fateforge-rules':
+                  result = await moduleApiTools.handleFateforgeRules(args);
+                  break;
+
+                case 'plutonium-import':
+                  result = await moduleApiTools.handlePlutoniumImport(args);
                   break;
 
                 case 'get-combat-state':
