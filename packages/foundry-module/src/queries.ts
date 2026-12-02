@@ -6,6 +6,7 @@ import { GameLoop } from './game-loop.js';
 import { CombatTools } from './combat.js';
 import { SceneEnvironment } from './scene-environment.js';
 import { InventoryCalendar } from './inventory-calendar.js';
+import { ModuleApis } from './module-apis.js';
 import { CampaignCodexTools } from './campaign-codex.js';
 import { ImageTools } from './images.js';
 
@@ -15,6 +16,7 @@ export class QueryHandlers {
   public combat: CombatTools;
   public sceneEnvironment: SceneEnvironment;
   public inventoryCalendar: InventoryCalendar;
+  public moduleApis: ModuleApis;
   public campaignCodex: CampaignCodexTools;
   public images: ImageTools;
   private comfyuiManager: ComfyUIManager;
@@ -25,6 +27,7 @@ export class QueryHandlers {
     this.combat = new CombatTools();
     this.sceneEnvironment = new SceneEnvironment();
     this.inventoryCalendar = new InventoryCalendar();
+    this.moduleApis = new ModuleApis();
     this.campaignCodex = new CampaignCodexTools();
     this.images = new ImageTools();
     this.comfyuiManager = new ComfyUIManager();
@@ -221,6 +224,11 @@ export class QueryHandlers {
     CONFIG.queries[`${modulePrefix}.manageCalendar`] = gm(d =>
       this.inventoryCalendar.manageCalendar(d)
     );
+    CONFIG.queries[`${modulePrefix}.listModuleApis`] = gm(d => this.moduleApis.listModuleApis(d));
+    CONFIG.queries[`${modulePrefix}.callModuleApi`] = gm(d => this.moduleApis.callModuleApi(d));
+    CONFIG.queries[`${modulePrefix}.manageDocuments`] = gm(d => this.moduleApis.manageDocuments(d));
+    CONFIG.queries[`${modulePrefix}.fateforgeRules`] = gm(d => this.moduleApis.fateforgeRules(d));
+    CONFIG.queries[`${modulePrefix}.plutoniumImport`] = gm(d => this.moduleApis.plutoniumImport(d));
     CONFIG.queries[`${modulePrefix}.codexList`] = gm(d => this.campaignCodex.listSheets(d));
     CONFIG.queries[`${modulePrefix}.codexGet`] = gm(d => this.campaignCodex.getSheet(d));
     CONFIG.queries[`${modulePrefix}.codexCreate`] = gm(d => this.campaignCodex.createSheet(d));

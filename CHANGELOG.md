@@ -6,6 +6,15 @@
 
 - **Windows installer build** (#134) — the bundled Node.js is now unpacked with Windows' built-in `tar`, after a GitHub runner image update broke `Expand-Archive` under Windows PowerShell 5.1
 
+## 0.8.6-emelgo.6
+
+### Added
+- `list-module-apis`: discover the active modules, their API methods (with parameter names) and short usage guides.
+- `call-module-api`: call any method of an active module's API (documents as `{"$uuid": …}`; results summarised). Requires Allow Write Operations.
+- `manage-documents`: get/list/create/update/delete any document, including embedded scene documents (walls, lights, notes, tiles, regions, sounds, tokens) — for preparing sessions.
+- `fateforge-rules`: Fateforge optional rules (corruption, horror and madness, wounds, canker gifts, party status) through the fateforge-es module API.
+- `plutonium-import`: import a 5etools entry with Plutonium into the world or a compendium.
+
 ## v0.8.6-emelgo.5 (2026-12-01) — emelgo fork
 
 Two new tools (74 in total).
