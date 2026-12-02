@@ -121,6 +121,36 @@ function limit(result: any): any {
   return result;
 }
 
+/** Path segments that would leave the module API (prototype chain, constructors, function plumbing). */
+const FORBIDDEN = new Set(['constructor', '__proto__', 'prototype', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__', 'call', 'apply', 'bind', 'caller', 'callee', 'arguments']);
+
+/**
+ * Walks "a.b.method" inside a module API without leaving it: no forbidden or private (_x) segments, only properties
+ * that are not inherited from Object.prototype / Function.prototype, and never the Function constructor or eval.
+ */
+export function resolveMethod(root: any, method: string): { owner: any; fn: Function } {
+  const parts = String(method ?? '').split('.').filter(Boolean);
+  if (!parts.length) throw new Error('method is empty');
+  let owner = root;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i] as string;
+    if (FORBIDDEN.has(p) || p.startsWith('_')) throw new Error(`Forbidden path segment: ${p}`);
+    if (owner === null || owner === undefined) throw new Error(`Not found: ${method}`);
+    // The property must come from the API object itself or its own classes, not from the base prototypes.
+    let holder: any = owner;
+    while (holder && !Object.prototype.hasOwnProperty.call(holder, p)) holder = Object.getPrototypeOf(holder);
+    if (!holder || holder === Object.prototype || holder === Function.prototype) throw new Error(`Not part of the module API: ${p}`);
+    const value = owner[p];
+    if (i === parts.length - 1) {
+      if (typeof value !== 'function') throw new Error(`Not a function: ${method}`);
+      if (value === Function || value === (globalThis as any).eval) throw new Error('Forbidden function');
+      return { owner, fn: value };
+    }
+    owner = value;
+  }
+  throw new Error(`Not found: ${method}`);
+}
+
 export class ModuleApis {
   listModuleApis(data: { module?: string }): any {
     const game = g();
@@ -151,11 +181,7 @@ export class ModuleApis {
     requireWrite('callModuleApi', data);
     const root = rootFor(data.module);
     if (!root) throw new Error(`Module ${data.module} exposes no API`);
-    const parts = String(data.method).split('.').filter(Boolean);
-    let owner = root;
-    for (const p of parts.slice(0, -1)) owner = owner?.[p];
-    const fn = owner?.[parts.at(-1) as string];
-    if (typeof fn !== 'function') throw new Error(`Not a function: ${data.module} ${data.method}`);
+    const { owner, fn } = resolveMethod(root, data.method);
     const args = await resolveArgs(data.args ?? []);
     const result = await fn.apply(owner, args);
     return limit({ result: serialize(result) });
