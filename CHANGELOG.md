@@ -6,6 +6,13 @@
 
 - **Windows installer build** (#134) — the bundled Node.js is now unpacked with Windows' built-in `tar`, after a GitHub runner image update broke `Expand-Archive` under Windows PowerShell 5.1
 
+## 0.8.6-emelgo.7
+
+### Security
+- `call-module-api`: the method path can no longer leave the module API. Segments such as `constructor`, `__proto__`,
+  `prototype`, `call`, `apply` or `bind`, private `_x` members, properties inherited from `Object.prototype` /
+  `Function.prototype`, and the `Function` constructor or `eval` are rejected (reported by the homelab admin).
+
 ## 0.8.6-emelgo.6
 
 ### Added
